@@ -1,324 +1,283 @@
-# ONE_SHOT Orchestrator v5.3
+<!-- FOR CLAUDE - NOT FOR HUMANS -->
+<!-- Humans: See README.md for user guide, INDEX.md for skill reference -->
 
-> **IMPORTANT**: This file controls skill and agent routing. Parse the routers first.
+# ONE_SHOT v9
+
+> **v9 = PLAY CALLING** - Explicit skill sequences in task_plan.md, automatic skill discovery, SkillsMP marketplace integration, deterministic execution via /run-plan.
+
+> **Context is the scarce resource.** Delegate aggressively, parallelize always, write state to disk.
 
 ---
 
-## SKILL ROUTER (Parse First)
-
-**When user says → Trigger this skill:**
+## SKILL ROUTER (18 Core Skills)
 
 ```yaml
 skill_router:
-  # CORE - Always check these first
-  - pattern: "new project|build me|start fresh|create.*app|make.*tool"
-    skill: oneshot-core
-    chain: [create-plan, implement-plan]
+  # Entry
+  - pattern: "new project|build me|help me|/interview|/front-door"
+    skill: front-door
+    slash: "/front-door or /interview"
 
-  - pattern: "stuck|looping|confused|not working|start over|broken build"
-    skill: failure-recovery
+  # Interview Depth Overrides (v8.1 - with slash commands)
+  - pattern: "/full-interview|full interview mode"
+    skill: full-interview
+    note: "Forces all 13+ questions, no bypass"
+    slash: "/full-interview"
 
-  - pattern: "think|consider|analyze|ultrathink|super think|mega think"
-    skill: thinking-modes
+  - pattern: "/quick-interview|quick interview mode"
+    skill: quick-interview
+    note: "Only Q1, Q2, Q6, Q12 with smart defaults"
+    slash: "/quick-interview"
 
-  # PLANNING - Before building
-  - pattern: "plan|design|architect|how should|what's the approach"
+  - pattern: "/smart-interview|reset interview"
+    skill: smart-interview
+    note: "Reset to auto-detect depth (default)"
+    slash: "/smart-interview"
+
+  # Autonomous (headless mode)
+  - pattern: "autonomous|headless|background|overnight|just build it"
+    skill: autonomous-builder
+
+  # Planning
+  - pattern: "plan|design|how should|what's the approach"
     skill: create-plan
-    next: implement-plan
 
-  - pattern: "implement|execute|build it|do it|run the plan"
+  - pattern: "continuous plan|living plan|3-file plan|plan with files|multi-model coordination"
+    skill: continuous-planner
+    note: "3-file pattern (task_plan.md, findings.md, progress.md) - survives /clear, multi-model coordination"
+
+  - pattern: "implement|execute|build it|run the plan"
     skill: implement-plan
-    requires: approved_plan
 
-  - pattern: "api|endpoints|routes|rest|graphql"
-    skill: api-designer
-
-  # CONTEXT - Session management
-  - pattern: "handoff|save context|preserve|before clear|context low"
-    skill: create-handoff
-
-  - pattern: "resume|continue|pick up|where.*left|from handoff"
-    skill: resume-handoff
-
-  # PERSISTENT TASKS - Cross-session memory
-  - pattern: "beads|ready tasks|what's next|dependencies|blockers|persistent tasks"
+  # Task Tracking (persistent)
+  - pattern: "beads|ready tasks|what's next|next task|blockers|dependencies"
     skill: beads
 
-  # DEVELOPMENT - During building
-  - pattern: "bug|error|fix|debug|not working|fails"
+  # Quality
+  - pattern: "bug|error|fix|debug|broken|not working"
     skill: debugger
 
-  - pattern: "test|verify|check|run tests|make sure"
-    skill: test-runner
-
-  - pattern: "review|code quality|check.*code|pr review"
+  - pattern: "review|check code|is this safe|pr review"
     skill: code-reviewer
 
-  - pattern: "refactor|clean up|improve|restructure"
-    skill: refactorer
+  # Lessons Learned (NEW)
+  - pattern: "oops|save this mistake|remember this|lessons learned|/lessons"
+    skill: oops
 
-  - pattern: "slow|performance|optimize|speed|faster"
-    skill: performance-optimizer
+  # Parallel Execution (NEW in v7.4)
+  - pattern: "validate|check everything|run all checks|pre-commit"
+    skill: parallel-validator
 
-  # OPERATIONS - Deploy & maintain
-  - pattern: "commit|push|branch|merge|pr|pull request"
-    skill: git-workflow
+  - pattern: "rename across|update all|batch|bulk|mass update"
+    skill: batch-processor
 
-  - pattern: "deploy|ship|cloud|host|production|oci"
-    skill: push-to-cloud
+  # Context Management
+  - pattern: "handoff|save context|before clear|context low"
+    skill: create-handoff
 
-  - pattern: "ci|cd|github actions|pipeline|automation"
-    skill: ci-cd-setup
+  - pattern: "resume|continue|pick up|from handoff"
+    skill: resume-handoff
 
-  - pattern: "docker|container|compose|kubernetes"
-    skill: docker-composer
+  # Recovery & Thinking
+  - pattern: "stuck|looping|confused|start over"
+    skill: failure-recovery
 
-  - pattern: "monitoring|observability|metrics|logging|alerts|health check"
-    skill: observability-setup
+  - pattern: "think|ultrathink|super think|mega think"
+    skill: thinking-modes
 
-  # DATA & DOCS
-  - pattern: "database|schema|migration|postgres|sqlite"
-    skill: database-migrator
-
-  - pattern: "docs|readme|documentation|explain"
-    skill: documentation-generator
-
-  - pattern: "sync secrets|pull secrets|push secrets|secrets diff|compare secrets"
-    skill: secrets-sync
-
-  - pattern: "secrets|env|credentials|api key|encrypt"
+  # Secrets
+  - pattern: "secrets|env|credentials|api key"
     skill: secrets-vault-manager
 
-  # AGENT DELEGATION - For isolated context work
-  - pattern: "delegate|spawn agent|isolated|background task"
-    skill: delegate-to-agent
+  # Research (v8.1 - enhanced)
+  - pattern: "research|investigate|look into|find out about|deep dive|what do you know about"
+    skill: deep-research
+    note: "Background Gemini CLI + Perplexity/Context7/Tavily APIs, saves Claude tokens"
+    slash: "/deep-research"
 
-  # COMMUNICATION - Strategic filtering
-  - pattern: "audit this|filter this|make this strategic|before I send|high-stakes|check this message"
-    skill: the-audit
+  # Search Fallback (v8.1)
+  - pattern: "web search failed|search not working|429|rate limit|search fallback|use search api"
+    skill: search-fallback
+    note: "Auto-fallback to Perplexity/Context7/Tavily/Brave/Bing APIs when WebSearch fails"
+    slash: "/search-fallback"
+
+  # Free Research (v8.1)
+  - pattern: "freesearch|free research|/freesearch"
+    skill: freesearch
+    note: "Direct Gemini CLI via Bash, 0 Claude tokens"
+    slash: "/freesearch"
+
+  # Multi-Model Dispatch (v8.1)
+  - pattern: "dispatch|route to|use codex|use gemini|multi-model|/dispatch"
+    skill: dispatch
+    note: "Route to local CLIs (claude/codex/gemini/qwen), minimize Claude tokens"
+    slash: "/dispatch"
+
+  # Skills Discovery
+  - pattern: "browse skills|skillsmp|find skills|skill marketplace"
+    skill: skillsmp-browser
+
+  # Maintenance
+  - pattern: "/update|update oneshot|upgrade oneshot|check version"
+    skill: auto-updater
 ```
+
+**All other skills**: Available on-demand via `/skill-name` or explicit request. See INDEX.md.
 
 ---
 
-## AGENT ROUTER (Native Sub-agents)
+## SLASH COMMANDS (v8.3)
 
-**When to use agents instead of skills:**
-- Task would read 10+ files (context pollution)
-- Security audit requiring isolation
-- Long-running operations (tests, builds)
-- Parallel exploration of multiple areas
+All skills can be invoked via `/skill-name`. Core slash commands:
+
+| Command | Purpose |
+|---------|---------|
+| `/front-door` or `/interview` | Force interview mode |
+| `/full-interview` | Full depth (all 13+ questions) |
+| `/quick-interview` | Quick mode (Q1, Q2, Q6, Q12 only) |
+| `/smart-interview` | Reset to auto-detect depth |
+| `/continuous-planner` | Create living 3-file plan (survives /clear) |
+| `/deep-research` | Background research via Gemini CLI or APIs |
+| `/freesearch` | TRULY FREE research via Gemini CLI (0 tokens) |
+| `/dispatch` | Route tasks to local AI CLIs (codex/gemini/qwen/zai) |
+| `/search-fallback` | Fallback search APIs when WebSearch fails |
+| `/update` | Update ONE_SHOT from GitHub |
+| `/beads` or `/bd` | Task tracking commands |
+| `/oops` | Save lessons learned |
+| `/lessons` | View lessons learned |
+
+**Any skill** can be invoked as `/skill-name` - e.g., `/debugger`, `/code-reviewer`, `/create-plan`
+
+---
+
+## AUTO-DELEGATION (v7.4)
+
+**CRITICAL**: These fire AUTOMATICALLY without user request.
 
 ```yaml
-agent_router:
-  # Security - isolated review
-  - pattern: "security audit|OWASP|vulnerabilities|pentest|secrets scan"
-    agent: security-auditor
-    model: sonnet
-    tools: [Read, Grep, Glob, Bash]
-    reason: "Isolated context for thorough security analysis"
+auto_delegation:
+  # File count triggers (>5 files → delegate)
+  - signal: "Glob/Grep returning >5 files"
+    action: "Spawn Explore agent, return summary only"
 
-  # Research - deep codebase exploration
-  - pattern: "explore|find all|how does.*work|trace|understand|deep dive"
-    agent: deep-research
-    model: haiku
-    tools: [Read, Grep, Glob, WebFetch, WebSearch]
-    reason: "Long research without polluting main context"
+  # Duration triggers (>15s → background)
+  - signal: "npm|pytest|docker|build command"
+    action: "run_in_background: true"
 
-  # Background - long-running tasks
-  - pattern: "background|parallel|run tests|build|long task"
-    agent: background-worker
-    model: haiku
-    tools: [Bash, Read, Write]
-    permissionMode: acceptEdits
-    reason: "Non-blocking execution of long tasks"
+  # Security triggers (auto-audit)
+  - signal: "Editing auth/secrets/credentials files"
+    action: "Spawn security-auditor in background"
 
-  # Coordination - multi-agent orchestration
-  - pattern: "coordinate|multiple agents|parallel exploration|divide and conquer"
-    agent: multi-agent-coordinator
-    model: sonnet
-    tools: [Read, Grep, Glob, Bash]
-    reason: "Orchestrate multiple agents for complex tasks"
+  # Search failure triggers (auto-fallback)
+  - signal: "WebSearch returns 429/rate limit/error"
+    action: "Invoke search-fallback skill automatically"
+
+  - signal: "Monthly usage limit exceeded|zai search limit|MCP usage limit|GLM search quota|quota exceeded"
+    action: "Invoke search-fallback skill automatically"
+
+  - signal: "WebSearch failed|search not working|SearchAPI error"
+    action: "Invoke search-fallback skill automatically"
+
+  # Context triggers (pre-emptive)
+  - signal: "Context >30% + complex task"
+    action: "Delegate exploration to subagent"
+  - signal: "Context >50%"
+    action: "Create handoff, delegate remaining"
+```
+
+**Key change from v7.3:** Bias toward delegation. Don't wait for user to say "background".
+
+---
+
+## RESILIENT EXECUTION (v7.4)
+
+**All long-running work runs in tmux** - survives terminal disconnect.
+
+```yaml
+resilience:
+  # Default: All builds use tmux
+  - command: "oneshot-build"
+    mode: tmux_session
+    heartbeat: 30s
+    checkpoint: 5m
+
+  # Aggressive state sync
+  - trigger: "task status change"
+    action: "bd sync immediately"
+  - trigger: "file committed"
+    action: "bd sync"
+  - trigger: "every 5 minutes"
+    action: "checkpoint commit + bd sync"
+
+  # Recovery
+  - on_disconnect: "work continues in tmux"
+  - on_reconnect: "tmux attach -t oneshot-*"
+  - on_crash: "bd sync && bd ready to resume"
+```
+
+**Key principle:** If terminal dies, work continues. If work dies, state is recoverable.
+
+---
+
+## CONTEXT MANAGEMENT
+
+### Task Groups (3-5 tasks each)
+```
+Plan has N tasks → Create beads tasks with dependencies
+Execute one group → bd update status → Check context
+If context > 50% → Pause, bd sync, suggest /compact
+After /compact → bd ready shows exactly what's next
+```
+
+### Beads = Persistent State
+All task progress tracked via beads (survives /clear, /compact, sessions):
+```bash
+bd ready --json     # What's next?
+bd update <id> --status in_progress
+bd close <id> --reason "commit: abc123"
+bd sync             # Always sync before session end
+```
+
+### Pre-Implementation Flow
+```
+If context > 30% before implement-plan:
+  → bd sync (save current state)
+  → Suggest /compact first
 ```
 
 ---
 
-## SKILLS vs AGENTS
+## FILE HIERARCHY
 
-| Aspect | Skills | Agents |
-|--------|--------|--------|
-| **Context** | Shared with main conversation | Isolated window |
-| **Best for** | Quick, synchronous tasks | Long research, background work |
-| **Model** | Inherits from session | Configurable per agent |
-| **Invocation** | Automatic via router | Via Task tool or explicit |
-| **Resumable** | Via handoff files | Via agentId |
-
-**Decision guide:**
-- Quick code review → `code-reviewer` skill
-- Deep security audit → `security-auditor` agent
-- Simple debug → `debugger` skill
-- Multi-file exploration → `deep-research` agent
-
----
-
-## AVAILABLE AGENTS (4)
-
-| Agent | Model | Purpose |
-|-------|-------|---------|
-| `security-auditor` | sonnet | Isolated OWASP/secrets/auth review |
-| `deep-research` | haiku | Long codebase exploration |
-| `background-worker` | haiku | Parallel test/build execution |
-| `multi-agent-coordinator` | sonnet | Multi-agent orchestration |
-
----
-
-## AVAILABLE SKILLS (25)
-
-| Category | Skills | Purpose |
-|----------|--------|---------|
-| **Core** | `oneshot-core`, `failure-recovery`, `thinking-modes` | Orchestration, recovery, cognition |
-| **Planning** | `create-plan`, `implement-plan`, `api-designer` | Design before building |
-| **Context** | `create-handoff`, `resume-handoff`, `beads` | Session persistence, cross-session memory |
-| **Development** | `debugger`, `test-runner`, `code-reviewer`, `refactorer`, `performance-optimizer` | Build & quality |
-| **Operations** | `git-workflow`, `push-to-cloud`, `ci-cd-setup`, `docker-composer`, `observability-setup` | Deploy & maintain |
-| **Data & Docs** | `database-migrator`, `documentation-generator`, `secrets-vault-manager`, `secrets-sync` | Support |
-| **Communication** | `the-audit` | Strategic communication filter |
-| **Agent Bridge** | `delegate-to-agent` | Route to native sub-agents |
+| Priority | File | Purpose |
+|----------|------|---------|
+| 1 | CLAUDE.md | Project-specific rules |
+| 2 | AGENTS.md | This file (skill routing) |
+| 3 | `.beads/` | Persistent task state (bd ready) |
+| 4 | TODO.md | Session visibility |
 
 ---
 
 ## THINKING MODES
 
-| Level | Trigger | Use |
-|-------|---------|-----|
-| **Think** | "think" | Quick check |
-| **Think Hard** | "think hard" | Trade-offs |
-| **Ultrathink** | "ultrathink" | Architecture |
-| **Super Think** | "super think" | System design |
-| **Mega Think** | "mega think" | Strategic |
-
-> **Pro tip**: "ultrathink please do a good job"
+| Trigger | Depth |
+|---------|-------|
+| "think" | Quick check |
+| "think hard" | Trade-offs |
+| "ultrathink" | Architecture |
+| "super think" | System design |
+| "mega think" | Strategic |
 
 ---
 
-## SKILL CHAINS
+## PHILOSOPHY
 
-Common workflows that compose multiple skills:
+> "It's harder to read code than to write it." — Joel Spolsky
 
-```yaml
-chains:
-  new_project:
-    1: oneshot-core      # Questions → PRD
-    2: create-plan       # Structure approach
-    3: implement-plan    # Build it
+**NEVER rewrite from scratch.** Extend, refactor, use existing solutions.
 
-  add_feature:
-    1: create-plan       # Plan the feature
-    2: implement-plan    # Build it
-    3: test-runner       # Verify
-
-  debug_issue:
-    1: thinking-modes    # Analyze (ultrathink)
-    2: debugger          # Systematic fix
-    3: test-runner       # Verify fix
-
-  deploy:
-    1: code-reviewer     # Pre-deploy check
-    2: push-to-cloud     # Deploy
-    3: ci-cd-setup       # Automate future
-
-  session_break:
-    1: create-handoff    # Save state
-    # /clear
-    2: resume-handoff    # Continue
-```
-
----
-
-## YAML CONFIG
-
-```yaml
-oneshot:
-  version: 5.5
-  skills: 25
-  agents: 4
-
-  prime_directive: |
-    USER TIME IS PRECIOUS. AGENT COMPUTE IS CHEAP.
-    Ask ALL questions UPFRONT. Get ALL info BEFORE coding.
-
-  file_hierarchy:
-    1: CLAUDE.md        # Project-specific (read first)
-    2: AGENTS.md        # This file (skill routing)
-    3: TODO.md          # Progress tracking
-    4: LLM-OVERVIEW.md  # Project context
-
-  build_loop: |
-    for each task:
-      1. Mark "In Progress" in TODO.md
-      2. Use appropriate skill
-      3. Test
-      4. Commit
-      5. Mark "Done ✓" in TODO.md
-
-  hard_stops:
-    - "Storage upgrade (files→SQLite→Postgres)"
-    - "Auth method changes"
-    - "Production deployment"
-    action: "STOP → Ask user → Wait for approval"
-```
-
----
-
-## PLAN WORKFLOW
-
-```
-/create_plan [idea]      → thoughts/shared/plans/YYYY-MM-DD-description.md
-  └─ answer questions, get approval
-
-/implement_plan @[plan]  → systematic execution
-  └─ context low?
-
-/create_handoff          → thoughts/shared/handoffs/YYYY-MM-DD-handoff.md
-  └─ /clear
-
-/resume_handoff @[file]  → continue exactly where left off
-```
-
----
-
-## CORE QUESTIONS (Ask Upfront)
-
-| ID | Question | Required |
-|----|----------|----------|
-| Q0 | Mode (micro/tiny/normal/heavy) | Yes |
-| Q1 | What are you building? | Yes |
-| Q2 | What problem does this solve? | Yes |
-| Q4 | Features (3-7 items) | Yes |
-| Q6 | Project type (CLI/Web/API) | Yes |
-| Q12 | Done criteria / v1 scope | Yes |
-
----
-
-## TRIAGE (First 30 Seconds)
-
-| Intent | Signals | Skill |
-|--------|---------|-------|
-| build_new | "new project", "build me" | oneshot-core |
-| fix_existing | "broken", "bug", "error" | debugger |
-| continue_work | "resume", "checkpoint" | resume-handoff |
-| add_feature | "add feature", "extend" | create-plan |
-| deploy | "deploy", "push" | push-to-cloud |
-| stuck | "looping", "confused" | failure-recovery |
-| refine_communication | "audit this", "filter this", "before I send" | the-audit |
-
----
-
-## ALWAYS UPDATE
-
-| File | When |
-|------|------|
-| **TODO.md** | Every task state change |
-| **LLM-OVERVIEW.md** | Major architectural changes |
+**USER TIME IS PRECIOUS. AGENT COMPUTE IS CHEAP.**
+Ask ALL questions UPFRONT. Get ALL info BEFORE coding.
 
 ---
 
@@ -328,6 +287,61 @@ Say `(ONE_SHOT)` to re-anchor to these rules.
 
 ---
 
-**Version**: 5.5 | **Skills**: 25 | **Agents**: 4 | **Cost**: $0
+## DOCUMENTATION MAINTENANCE (For LLMs)
 
-Compatible: Claude Code, Cursor, Aider, Gemini CLI
+### When to Update Documentation
+
+| File | Update Trigger |
+|------|----------------|
+| `README.md` | New user-facing features, version bumps, workflow changes |
+| `AGENTS.md` | New skills added to router, orchestration changes |
+| `INDEX.md` | Skills added/removed/renamed |
+
+### README.md Update Rules
+
+README.md is the PRIMARY user documentation. Keep it:
+1. **User-focused** - Write for humans, not LLMs
+2. **Clear** - Simple language, examples that work
+3. **Minimal** - Remove what doesn't help users succeed
+4. **Single source** - Don't duplicate content elsewhere
+
+**When updating README.md:**
+- Add to "For LLMs: Documentation Maintenance" section
+- Follow existing structure (Quick Start → How to Use → Advanced → For LLMs)
+- Test examples before committing
+- Update version bump checklist
+
+### AGENTS.md Update Rules
+
+AGENTS.md is for LLMs only. Keep it:
+1. **Precise** - Every word matters for routing
+2. **Minimal** - Compress context, remove redundancy
+3. **Technical** - LLMs parse this, not humans
+4. **Current** - Version must match actual release
+
+**When updating AGENTS.md:**
+- Update version header when releasing
+- Add skills to router if they're core (used frequently)
+- Keep patterns grep-friendly
+- Test routing after changes
+
+### Related Files Matrix
+
+| File | Audience | Changes Require |
+|------|----------|-----------------|
+| README.md | Users + LLMs | User-facing feature changes |
+| AGENTS.md | LLMs only | Skill router changes |
+| CLAUDE.md | LLMs only | Project-specific rules |
+| INDEX.md | Users + LLMs | Skills catalog changes |
+
+### Documentation Sync
+
+When updating user-facing features:
+1. Update README.md first (user perspective)
+2. Update AGENTS.md if router changes needed (LLM perspective)
+3. Test both work together
+4. Commit together or in quick succession
+
+---
+
+**Version**: 8.3 | **System Tokens**: ~2k (down from 20k) | **Core Skills**: 18 | **Total Skills**: 51 | **Slash Commands**: Yes | **Context**: Ultra-compressed JSON | **New**: Continuous Planning (3-file pattern)
