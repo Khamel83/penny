@@ -65,7 +65,7 @@ def create_app(
             "device": "mps",
             "compute_type": status.get("resident_backend") or "mlx",
             "batch_size": 1,
-            "max_concurrent": 1,
+            "max_concurrent": status.get("max_concurrent", 1),
             "vad_filter": False,
         }
         # 503 when no request can complete (penny#186, penny#192). The
@@ -92,9 +92,18 @@ def create_app(
         except ValueError:
             return jsonify({"error": {"code": "invalid_client"}}), 400
         incoming_model = request.form.get("model")
+        lane = request.headers.get("X-Whisper-Lane", "primary")
+        if lane not in {"primary", "secondary"} or (lane == "secondary" and
+                (not getattr(supervisor, "supports_lanes", False) or client is ClientKind.PENNY)):
+            return jsonify({"error": {"code": "invalid_lane"}}), 400
         allowed_models = {model_id}
         if allow_whisper_fallback:
             allowed_models.add(WHISPER_MODEL_ID)
+        if lane == "secondary":
+            secondary_model = supervisor.lane_models['secondary']
+            if incoming_model != secondary_model:
+                return jsonify({"error": {"code": "model_mismatch"}}), 400
+            allowed_models.add(secondary_model)
         if incoming_model and incoming_model not in allowed_models:
             return jsonify({"error": {"code": "model_mismatch"}}), 400
         upload = request.files.get("file")
@@ -175,7 +184,7 @@ def create_app(
                 return retried
 
             explicit_fallback = (
-                allow_whisper_fallback and incoming_model == WHISPER_MODEL_ID
+                allow_whisper_fallback and incoming_model == WHISPER_MODEL_ID and lane == "primary"
             )
             try:
                 if explicit_fallback:
@@ -184,7 +193,8 @@ def create_app(
                     result = supervisor.handle_request(
                         client,
                         audio_path=str(path),
-                        options={**_form_options(), "_audio_seconds": audio_seconds},
+                        options={**_form_options(), "_audio_seconds": audio_seconds,
+                                 **({"_lane": lane} if getattr(supervisor, "supports_lanes", False) else {})},
                     )
             except WhisperProtocolError as exc:
                 if (
@@ -367,21 +377,36 @@ def build_supervisor_from_environment() -> SharedWhisperSupervisor:
             return ParakeetWorker(model_path=parakeet_path(), python_path=python_path)
         return whisper_factory()
 
-    return SharedWhisperSupervisor(
+    job_deadline = _bounded_int(
+        os.environ.get("PENNY_SHARED_WHISPER_JOB_DEADLINE_SECONDS", ""),
+        default=900, lower=60, upper=7200)
+    start_timeout = _bounded_int(
+        os.environ.get("PENNY_SHARED_WHISPER_START_TIMEOUT_SECONDS", ""),
+        default=180, lower=30, upper=1800)
+    single = SharedWhisperSupervisor(
         worker_factory=worker_factory,
         fallback_worker_factory=whisper_factory if model_id == PARAKEET_ID else None,
         memory_guard=guard,
         grace_seconds=30.0,
         idle_ttl_seconds=idle_ttl,
-        job_deadline_seconds=_bounded_int(
-            os.environ.get("PENNY_SHARED_WHISPER_JOB_DEADLINE_SECONDS", ""),
-            default=900, lower=60, upper=7200),
-        worker_start_timeout_seconds=_bounded_int(
-            os.environ.get("PENNY_SHARED_WHISPER_START_TIMEOUT_SECONDS", ""),
-            default=180, lower=30, upper=1800),
+        job_deadline_seconds=job_deadline,
+        worker_start_timeout_seconds=start_timeout,
         model_id=model_id,
         model_revision=model_revision,
     )
+    if os.environ.get('PENNY_SHARED_DUAL_LANE_ENABLED', '0') != '1':
+        return single
+    from .dual import SingleLaneFallback, benchmark, create, factory
+    try:
+        receipt = os.environ.get('PENNY_SHARED_DUAL_RECEIPT', '')
+        benchmark(receipt, model_id)
+        return create(worker_factory, whisper_factory if model_id == PARAKEET_ID else None,
+                      factory(os.environ.get('PENNY_SHARED_SECONDARY_FACTORY', '')),
+                      MacMemoryGuard(min_free_percent=20), receipt, model_id=model_id,
+                      model_revision=model_revision, idle_ttl=idle_ttl,
+                      job_deadline=job_deadline, start_timeout=start_timeout)
+    except (OSError, ValueError, KeyError, ImportError, AttributeError, TypeError):
+        return SingleLaneFallback(single, 'dual_lane_not_proven')
 
 
 def _bounded_int(value: str, *, default: int, lower: int, upper: int) -> int:

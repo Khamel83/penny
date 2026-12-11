@@ -126,6 +126,7 @@ class SharedWhisperSupervisor:
         model_id: str,
         model_revision: str,
         clock: Callable[[], float] = time.monotonic,
+        start_lock: threading.Lock | None = None,
     ) -> None:
         self._worker_factory = worker_factory
         self._fallback_worker_factory = fallback_worker_factory
@@ -144,6 +145,7 @@ class SharedWhisperSupervisor:
         self._model_id = model_id
         self._model_revision = model_revision
         self._clock = clock
+        self._start_lock = start_lock or threading.Lock()
         self._condition = threading.Condition()
         self._worker: WorkerHandle | None = None
         self._job: _Job | None = None
@@ -296,6 +298,14 @@ class SharedWhisperSupervisor:
             self._condition.notify_all()
             return True
 
+    def preempt_non_penny(self) -> bool:
+        """Stop replaceable work without interrupting a Penny request."""
+        with self._condition:
+            if self._job is None or self._job.client is ClientKind.PENNY:
+                return False
+            self._preempt_locked(self._job)
+            return True
+
     def _handle_atlas(
         self, *, audio_path: str, options: dict[str, Any], client=ClientKind.ATLAS
     ) -> WhisperResult:
@@ -380,7 +390,8 @@ class SharedWhisperSupervisor:
             deadline = max(deadline, 2.0 * float(audio_seconds))
         if backend not in {"primary", "whisper"}:
             raise WhisperProtocolError("unsupported_backend")
-        worker = self._ensure_worker_locked(backend)
+        with self._start_lock:
+            worker = self._ensure_worker_locked(backend)
         request_id = str(uuid.uuid4())
         job = _Job(client=client, request_id=request_id, worker=worker,
                    started_at=self._clock(), started_at_epoch=time.time(),
