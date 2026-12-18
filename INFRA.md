@@ -68,32 +68,9 @@ latency currently prevents proven snapshot reconciliation. No scheduler, port,
 credential or SSD archive placement changed.
 [Deployment receipt and next gate](docs/icloud-view-deployment-20261026.md).
 
-## Shared ASR TCC containment — October 19, 2026 local
+## Shared ASR — current checkpoint (November 25, 2026)
 
-The Mac mini shared ASR service is intentionally contained. Its launchd
-process failed during Python startup on the SSD-backed runtime with
-`Fatal Python error: Failed to import encodings module` and
-`InterruptedError: [Errno 4] Interrupted system call`. Unified logs record
-955 `kTCCServiceSystemPolicyRemovableVolumes` watchdog events across 101 PIDs
-from 20:17:00–20:29:38 PDT. This is a launchd/removable-volume authorization
-condition; a same-environment manual alternate-port run stayed healthy for 15
-seconds.
-
-Only `com.penny.shared-whisper-keeper` and `com.penny.shared-whisper` are
-booted out. Both original installed plist files remain unchanged and their
-SHA-256 hashes, the private capture, and the full receipt are recorded in
-[the dated incident evidence](docs/asr-tcc-containment-20261019.md). Local and
-tailnet ASR health are intentionally DOWN, port 10311 is absent, and Infra's
-Kuma `atlas.mac-asr` monitor should remain red. `export`, `tasks`, `watcher`
-and `webhook` remain loaded; no other launchd label, source, model, provider,
-data, backup or privacy grant changed.
-
-Owner-only blocker: resolve the supported macOS removable-volume
-authorization/runtime identity condition. After that gate, bootstrap the
-unchanged ASR plist first, verify stable health/no respawn, then bootstrap the
-unchanged keeper plist and verify its scheduled run and Kuma heartbeat. No
-TCC reset, SSD relocation, source workaround or unmanaged daemon is claimed or
-deployed.
+Shared ASR is up. `deploy_penny.py --apply` activated `1f6df02`; `/health` returned healthy true and both Whisper labels show `PENNY_SOURCE_REVISION` `1f6df026bae992a2744d0fcb1ebc3db89b062200`. Paths are on the SSD (see Current storage placement below). The October 19 TCC containment is historical and its re-enable gate is obsolete. Evidence: [containment incident](docs/asr-tcc-containment-20261019.md).
 
 ## Historical health acknowledgement — installed October 19, 2026 UTC
 
@@ -180,39 +157,9 @@ to preserve the established Mac caller identity. No port, token or privacy grant
 its existing guard. [Exact evidence](docs/ssd-storage-20261009.md).
 Older placement and revision entries below are historical.
 
-## Current installed state — October 2, 2026, 19:38 UTC
+## Historical installed state — October 2, 2026 (superseded)
 
-Runtime root: `/Users/macmini/penny`; canonical ledger: `~/.penny/transcripts.db`.
-Watcher, webhook and tasks carry `6ccf2286a2c6af1919e43b4eaba72465f8eb614b`.
-Only `transcript_log.py`, `apple_effects.py` and `scripts/repair_capped_note.py`
-were replaced with reviewed merged bytes. Shared ASR and export remain at
-`c341598c484734ace251944f3f7ca56ab0bb0009`; root Git HEAD and owner edits are
-preserved. This scoped component update has backups, ledger snapshot, exact
-file hashes, protected-file hashes and verified loaded revisions under
-`~/.penny/deployments/20261002T1936Z-note-reconciliation/`. Prior scoped receipt:
-`~/.penny/deployments/20261002T1926Z-note-repair/`.
-
-Port 10311 retains the shared Parakeet owner and pinned SSD environment/model;
-Whisper fallback loads serially and the idle worker unloads. Apple pilot is off.
-Port 5678 `/ready` reports the installed caller's configuration and revision:
-HTTP 200/degraded with historical exceptions only. No port, credential, macOS
-grant or downstream registration changed in the Note repair.
-
-The reusable Notes skill reference is installed in both discoverable skill roots
-(`~/.codex/skills` and `~/.agents/skills`), with per-file hashes and before-images
-under `~/.penny/recovery/20261002-notes-skill-readback/`. Other skill files are
-preserved. This is operator guidance, not a new daemon or write backend.
-
-OCI's `penny-health.timer` is active. Its natural run at 09:00 UTC recorded the
-actual Apple provider failure. The supervised post-repair run at 19:37:34 UTC
-recorded degraded with Apple quarantine, historical Maya/Voice Memo exceptions
-and no unready component. Receipt:
-`/home/ubuntu/.local/state/penny-health/receipts/20261002T193734.217878+0000-4250399a4cc346fe8fbf389601e2ca1e.json`.
-The observer invokes a bounded SSH Doctor with backup/offline settings; it does
-not inherit all launchd configuration, so its source is unknown and Drop appears
-disabled. It proves observed degradation, not loaded source or Drop readiness;
-those are verified through installed `/ready`. No observer source/config changed.
-Hosted GitHub tests replace the retired unmatched legacy workflows.
+This October 2 note (home-path runtime root, `~/.penny/transcripts.db`, revision `6ccf228`) is superseded by Current storage placement and the November 25 checkpoint above. Its receipts stay under `~/.penny/deployments/20261002T1936Z-note-reconciliation/`.
 
 ## Historical placement and cutover records
 

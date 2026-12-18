@@ -34,51 +34,14 @@ This supersedes earlier voice deployment/receipt-pending checkpoints below.
 Existing Penny payload already preserves installation/transcript IDs and exact
 transcript SHA256. No capture/outbox/Apple/Maya code or deployment change needed.
 [Contract and runtime gates](docs/factory-traceability.md) distinguish Drop
-acceptance from native completion. Real end-to-end acceptance remains OPEN;
+acceptance from native completion. End-to-end acceptance is verified (Current Factory voice acceptance above);
 Factory operator owns scoped credentials and future Dispatch cutoff.
 
 ## Readiness incident closure reconciled — November 8, 2026
 
-## Factory voice handoff — implementation authorized November8
+## Factory voice handoff — superseded
 
-Owner authorized end-to-end implementation, deployment and validation across
-Penny, Drop and Factory. Native owner order is [INF-334](https://factory.khamel.com/INF/issues/INF-334),
-source implementation [INF-335](https://factory.khamel.com/INF/issues/INF-335).
-Preserve existing Penny capture/transcription/durable Drop outbox and Apple
-Notes/Reminders behavior. Maya remains an independent store-only reader.
-Factory Coordinator will own interpretation, action delegation, status and outputs;
-Drop remains immutable capture/archive/transport. Do not replay historical notes.
-Keep producer_id/transcript_id, transcript SHA and Drop UUID on the native order;
-Paperclip allocates its own ticket number. Retry must return the same order.
-Source identity and requested work remain distinct from completion receipts.
-
-Goal is fewer running systems: prefer existing scheduling/event transport for a
-finite connector that replaces Dispatch voice triage rather than a second model
-router/daemon. Operator verified old OCI triage timer enabled, cursor2027 and
-nine unresolved ownership children; preserve them separately at cutover. Current
-runtime intake has NOT switched; no historical replay or service retirement done.
-Penny current /ready ready atb4181aa; this is readiness, not Factory end-to-end proof.
-Root owns live credentials/cutover/deployment; implementation agent owns source.
-
-Root isolated this work under .worktrees/voice-factory-integration (Penny) and
-Drop .worktrees/voice-integration to preserve runtime and peer checkouts. Retain
-until reviewed source/merge/deployment/acceptance; clean up only after checking
-unpublished files and linked runtime paths. Next: qualify source contract and
-replay tests, then install the exact reviewed source and prove capture->Drop->
-native task->useful output with independently visible status/notification.
-
-
-Issues159 and161 are CLOSED/COMPLETED with native Infra-controller acceptance
-comments (November4 at07:15:27 and18:16:01UTC respectively). Fresh complete
-Janitor collection2026-11-08T23:39:40.247425Z reports penny.doctor-readiness=ok.
-The two unchecked blocker TODOs are now completed with their acceptance links.
-This changes Penny records only; the repair/projection remains Infra-owned.
-No Penny pipeline, launchd, capture, media, credential or transcript mutation.
-
-Owned .worktrees/nov8-todo-closeout / docs/close-recovered-readiness retains the
-record changes until native review/CI/merge. Next: verify that source gate, then
-remove only this clean temporary worktree; active runtime and all peer trees stay.
-Earlier failure observations below remain dated history, not current blockers.
+The November 8 implementation-authorization handoff is superseded. Natural Penny to Drop to INF-354 voice acceptance is verified (see Current Factory voice acceptance above), and the November 25 release `1f6df02` is current. Older text said intake had not switched and readiness was at `b4181aa`; both are obsolete. Full text: [historical record](https://github.com/Khamel83/penny/blob/6ccf2286a2c6af1919e43b4eaba72465f8eb614b/CONTEXT.md).
 
 ## iCloud transcript view — deployed October 26, 2026 UTC
 
@@ -405,6 +368,7 @@ Issues #159 and #161 are CLOSED/COMPLETED with native Infra-controller acceptanc
 
 Owned `.worktrees/nov8-todo-closeout` / `docs/close-recovered-readiness` retains the record changes until native review/CI/merge. Commit 1c326c52fac761e500fd0476d58f7e409ae33b2e closes recovered readiness incident TODOs with controller acceptance (PR #163). Earlier failure observations below remain dated history, not current blockers.
 <!-- janitor:end:recent -->
-## Fleet CI cancellation - source checkpoint (October 16, 2026)
+## Fleet CI cancellation — merged (PR #129)
 
-`.github/workflows/test.yml` has a prepared source change on `feat/fleet-ci-cancellation-20261016` that coalesces superseded pull-request runs and leaves main, manual, release, and scheduled runs non-canceling. Native CI, review, and normal merge remain pending; no runtime change is claimed.
+`.github/workflows/test.yml` already cancels superseded pull-request runs only (PR #129). Nothing is pending.
+
