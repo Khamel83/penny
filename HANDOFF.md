@@ -152,7 +152,7 @@ Factory operator owns scoped credentials and future Dispatch cutoff.
 
 ## Factory voice handoff — superseded
 
-The November 8 implementation-authorization handoff is superseded. Natural Penny to Drop to INF-354 voice acceptance is verified (see Current Factory voice acceptance above), and the November 25 release `1f6df02` is current. Older text said intake had not switched and readiness was at `b4181aa`; both are obsolete. Full text: [historical record](https://github.com/Khamel83/penny/blob/6ccf2286a2c6af1919e43b4eaba72465f8eb614b/CONTEXT.md).
+The November 8 implementation-authorization handoff is superseded. Natural Penny to Drop to INF-354 voice acceptance is verified (see Current Factory voice acceptance above), and the November 25 release `1f6df02` is current. Older text said intake had not switched and readiness was at `b4181aa`; both are obsolete. Full text: [historical record](https://github.com/Khamel83/penny/blob/234ed58c781d9c44b2331131d1bd9c903fb877cf/CONTEXT.md).
 
 ## Issue #161 — blocked, Infra owns the failing projection, November 4, 2026
 
