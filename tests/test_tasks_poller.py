@@ -6,7 +6,7 @@ import os
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, call, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -60,6 +60,79 @@ class _Service:
 class TasksPollerTests(unittest.TestCase):
     def setUp(self) -> None:
         importlib.reload(tasks_poller)
+
+    def test_get_tasklist_id_finds_list_on_second_page(self) -> None:
+        service = MagicMock()
+        api = service.tasklists()
+        api.list.return_value.execute.side_effect = [
+            {"items": [{"id": "other", "title": "Other"}], "nextPageToken": "next"},
+            {"items": [{"id": "list-2", "title": "Inbox"}]},
+        ]
+
+        self.assertEqual(tasks_poller.get_tasklist_id(service, "Inbox"), "list-2")
+        self.assertEqual(api.list.call_args_list, [call(), call(pageToken="next")])
+
+    def test_get_tasklist_id_raises_when_list_is_missing(self) -> None:
+        service = MagicMock()
+        execute = service.tasklists().list.return_value.execute
+        execute.side_effect = [
+            {"nextPageToken": "next"},
+            {"items": [{"id": "other", "title": "Other"}]},
+        ]
+
+        with self.assertRaisesRegex(RuntimeError, "^google_tasklist_not_found$"):
+            tasks_poller.get_tasklist_id(service, "Inbox")
+        self.assertEqual(execute.call_count, 2)
+
+    def test_poll_once_fetches_and_processes_both_pages(self) -> None:
+        service = MagicMock()
+        api = service.tasks()
+        api.list.return_value.execute.side_effect = [
+            {"items": [{"id": "t1", "title": "First"}], "nextPageToken": "next"},
+            {"items": [{"id": "t2", "title": "Second"}]},
+        ]
+
+        with (
+            patch.object(
+                tasks_poller, "insert_transcript_result", side_effect=[_inserted(1), _inserted(2)]
+            ),
+            patch.object(tasks_poller, "classify_and_route") as route,
+            patch.object(
+                tasks_poller, "get_transcript_by_hash", return_value={"status": "routed"}
+            ),
+        ):
+            self.assertEqual(tasks_poller.poll_once(service, "list-1"), 2)
+
+        params = dict(
+            tasklist="list-1", showCompleted=False, showHidden=False, maxResults=100
+        )
+        self.assertEqual(
+            api.list.call_args_list, [call(**params), call(**params, pageToken="next")]
+        )
+        self.assertEqual([c.args[0] for c in route.call_args_list], ["First", "Second"])
+        self.assertEqual(
+            [c.kwargs["task"] for c in api.update.call_args_list], ["t1", "t2"]
+        )
+
+    def test_poll_once_does_not_process_partial_results_on_page_error(self) -> None:
+        service = MagicMock()
+        service.tasks().list.return_value.execute.side_effect = [
+            {"items": [{"id": "t1", "title": "First"}], "nextPageToken": "next"},
+            RuntimeError("page failed"),
+        ]
+        with patch.object(tasks_poller, "insert_transcript_result") as insert:
+            with self.assertRaisesRegex(RuntimeError, "page failed"):
+                tasks_poller.poll_once(service, "list-1")
+        insert.assert_not_called()
+
+    def test_two_page_read_count_over_one_hour(self) -> None:
+        service = MagicMock()
+        execute = service.tasks().list.return_value.execute
+        execute.side_effect = [{"nextPageToken": "next"}, {}] * 20
+
+        for _ in range(0, 3600, 180):
+            self.assertEqual(tasks_poller.poll_once(service, "list-1"), 0)
+        self.assertEqual(execute.call_count, 40)
 
     def test_poll_once_does_not_complete_on_routing_failure(self) -> None:
         service = _Service([{"id": "t1", "title": "buy milk"}])

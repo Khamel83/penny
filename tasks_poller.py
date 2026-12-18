@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import sys
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 # Allow imports from this directory
@@ -66,14 +67,23 @@ def get_google_service(credentials_file: Path, token_file: Path):
     return build("tasks", "v1", credentials=creds, cache_discovery=False)
 
 
+def _iter_items(resource, **params) -> Iterator[dict]:
+    """Read successive pages from a Google Tasks list endpoint."""
+    while True:
+        page = resource.list(**params).execute()
+        yield from page.get("items", [])
+        token = page.get("nextPageToken")
+        if not token:
+            return
+        params["pageToken"] = token
+
+
 def get_tasklist_id(service, list_name: str) -> str:
-    """Find the task list ID by name, falling back to @default."""
-    result = service.tasklists().list().execute()
-    for tasklist in result.get("items", []):
+    """Find the named task list or fail if it does not exist."""
+    for tasklist in _iter_items(service.tasklists()):
         if tasklist.get("title") == list_name:
             return tasklist["id"]
-    log.warning("Google task list fallback code=default")
-    return "@default"
+    raise RuntimeError("google_tasklist_not_found")
 
 
 def _mark_task_complete(service, tasklist_id: str, task: dict, task_title: str) -> bool:
@@ -99,14 +109,16 @@ def poll_once(service, tasklist_id: str) -> int:
     Poll for new tasks, classify and route them, mark complete in Tasks.
     Returns count of tasks successfully routed (whether or not complete-mark succeeded).
     """
-    tasks_result = service.tasks().list(
-        tasklist=tasklist_id,
-        showCompleted=False,
-        showHidden=False,
-        maxResults=100,
-    ).execute()
-
-    tasks = tasks_result.get("items", [])
+    # Completing a task changes the result set, so fetch all pages first.
+    tasks = list(
+        _iter_items(
+            service.tasks(),
+            tasklist=tasklist_id,
+            showCompleted=False,
+            showHidden=False,
+            maxResults=100,
+        )
+    )
     if not tasks:
         log.debug("No pending Google Tasks count=0")
         return 0
