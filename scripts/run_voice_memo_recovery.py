@@ -6,6 +6,7 @@ single-run lock, saves metadata progress, and yields the model to new captures.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 import fcntl
 import json
 import logging
@@ -14,6 +15,40 @@ from pathlib import Path
 import plistlib
 import tempfile
 import time
+
+
+class ScopeFileError(Exception):
+    """The frozen cutoff cannot be trusted. Preserve the file for review."""
+
+
+def load_or_create_scope(state: Path, current_cutoff: Callable[[], int]) -> int:
+    scope_path = state / 'historical-recovery-scope.json'
+    try:
+        scope_path.lstat()
+    except FileNotFoundError:
+        cutoff = current_cutoff()
+        with tempfile.NamedTemporaryFile(mode='w', dir=state) as handle:
+            os.fchmod(handle.fileno(), 0o600)
+            json.dump({'max_recording_pk': cutoff}, handle)
+            handle.flush()
+            os.fsync(handle.fileno())
+            try:
+                os.link(handle.name, scope_path)
+            except FileExistsError:
+                pass  # Another runner froze the cutoff first. Read its file below.
+            else:
+                return cutoff
+    except OSError as exc:
+        raise ScopeFileError(scope_path) from exc
+
+    try:
+        scope = json.loads(scope_path.read_text(encoding='utf-8'))
+    except (OSError, ValueError, RecursionError) as exc:
+        raise ScopeFileError(scope_path) from exc
+    cutoff = scope.get('max_recording_pk') if isinstance(scope, dict) else None
+    if type(cutoff) is not int or cutoff < 0:
+        raise ScopeFileError(scope_path)
+    return cutoff
 
 
 def main():
@@ -29,17 +64,12 @@ def main():
         os.environ['PENNY_SHARED_WHISPER_TIMEOUT_SECONDS'] = '300'
         from backfill_voice_memos import run_backfill
         logging.disable(logging.CRITICAL)
-        scope_path = state / 'historical-recovery-scope.json'
-        if scope_path.exists():
-            cutoff = int(json.loads(scope_path.read_text())['max_recording_pk'])
-        else:
+
+        def current_cutoff() -> int:
             import watcher
-            cutoff = max((int(row['Z_PK']) for row in watcher.get_all_recordings()), default=0)
-            with scope_path.open('x') as handle:
-                os.chmod(scope_path, 0o600)
-                json.dump({'max_recording_pk': cutoff}, handle)
-                handle.flush()
-                os.fsync(handle.fileno())
+            return max((int(row['Z_PK']) for row in watcher.get_all_recordings()), default=0)
+
+        cutoff = load_or_create_scope(state, current_cutoff)
         attempted = 0
         while True:
             report = run_backfill(limit=1, max_recording_pk=cutoff)
@@ -68,6 +98,9 @@ def main():
 if __name__ == '__main__':
     try:
         raise SystemExit(main())
+    except ScopeFileError:
+        print('{"status":"failed","error_class":"ScopeFileError"}', flush=True)
+        raise SystemExit(3)
     except Exception as exc:
         print(json.dumps({'status': 'failed', 'error_class': type(exc).__name__}), flush=True)
         raise SystemExit(2)
