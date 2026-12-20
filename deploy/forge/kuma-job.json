@@ -1,0 +1,11 @@
+{
+  "schema": "infra.kuma-push-jobs/v1",
+  "jobs": [{
+    "name": "penny.voice-memos",
+    "title": "Penny voice capture or delivery still needs attention after automatic recovery",
+    "command": "penny-watchdog.service",
+    "cadence": "every five minutes from Forge",
+    "interval_seconds": 1200,
+    "notify_owner": true
+  }]
+}

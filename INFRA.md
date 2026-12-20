@@ -1,3 +1,7 @@
+## VM-GUARD, December 20, 2026
+
+Forge owns the five-minute penny-watchdog.timer and private status under ~/.local/state/penny-watchdog. Homelab keeps the dedicated Penny push token and existing Kuma-to-Drop pager. Mac storage stays on the enrolled SSD. [Setup and evidence boundaries](docs/memo-watchdog.md). Activation requires readback.
+
 ## Release — automatic on merge (source only, November 25, 2026)
 
 Not installed yet. `scripts/auto_release.py --install`, run once on the Mac

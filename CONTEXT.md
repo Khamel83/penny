@@ -1,3 +1,7 @@
+## VM-GUARD, December 20, 2026
+
+The owner approved independent recovery from Forge, faster safe sync checks, delivery reconciliation, exception-only alerts and reboot verification. Preserve the native button, the current Apple route and owner-operated hosting. A missing Slack receipt cannot authorize a duplicate. The Mac cannot count unseen Watch recordings.
+
 ## Watch capture decision, December 20, 2026
 
 Owner requires one Ultra Action button press to start recording locally. Delivery can wait. Keep hosting under owner control. Preserve the native Voice Memo action and existing Apple sync while evaluating improvements. No third-party recording service, purchase or new audio transfer. [Apple action](https://support.apple.com/en-ie/guide/watch/apda005904ef/27/watchos/27) and [Just Press Record controls](https://openplanet.zendesk.com/hc/en-gb/articles/48116180645521-One-tap-recording-integrations).

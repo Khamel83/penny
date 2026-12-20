@@ -1,0 +1,9 @@
+[Unit]
+Description=Verify Penny capture, archive and Slack receipts from Forge
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.local/libexec/penny-watchdog.py --recover
+TimeoutStartSec=240
+UMask=0077
+NoNewPrivileges=true

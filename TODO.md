@@ -1,3 +1,8 @@
+## VM-GUARD, December 20, 2026
+
+- [x] VM-GUARD Implement exact source coverage, receipt checks, bounded recovery and exception monitoring. Four changed test files passed 167 tests and ten subtests.
+- [ ] VM-GUARD Verify reviewed Mac and Forge deployment, Kuma binding, next scheduled check, next natural memo and next ordinary reboot separately.
+
 ## Voice Memos recovery, December 20, 2026
 
 - [x] VM-228 Recover the stalled import. Three new rows routed, archives published, Drop accepted each once and Slack showed three posts.

@@ -51,6 +51,7 @@ from transcript_log import (
     get_transcript_by_hash,
     get_voice_memo_health,
     get_voice_memo_coverage,
+    get_voice_memo_recording_pks,
     get_voice_memo_recordings_waiting_for_file,
     get_voice_memo_recordings_for_retry,
     init_db,
@@ -115,7 +116,9 @@ _voicememos_unresponsive_streak = 0
 # voicememod can stay alive with CloudKit import stalled (October 22, 2026:
 # two days of phone/watch memos stayed off the Mac after a reboot). Recycle it
 # when the sync database has been idle this long; launchd relaunches it.
-VOICE_MEMO_SYNC_IDLE_RECYCLE_SECONDS = 30 * 60
+VOICE_MEMO_SYNC_IDLE_RECYCLE_SECONDS = 15 * 60
+VOICE_MEMO_RECYCLE_COOLDOWN = 30 * 60
+SYNC_STAMP = HEALTH_FILE.with_name("sync-recycle.stamp")
 _voicememod_last_recycle = 0.0
 
 _DEPENDENCY_ISSUE_CODES = frozenset(
@@ -304,8 +307,24 @@ def _recycle_idle_voicememod() -> None:
     now = time.monotonic()
     if (
         _voicememod_last_recycle
-        and now - _voicememod_last_recycle < VOICE_MEMO_SYNC_IDLE_RECYCLE_SECONDS
+        and now - _voicememod_last_recycle < VOICE_MEMO_RECYCLE_COOLDOWN
     ):
+        return
+    # Slow down on quiet days, including across watcher restarts. Avoid
+    # interrupting file import when CloudKit has not committed its WAL yet.
+    try:
+        wall = time.time()
+        if SYNC_STAMP.exists() and wall - SYNC_STAMP.stat().st_mtime < VOICE_MEMO_RECYCLE_COOLDOWN:
+            return
+        if any(wall - path.stat().st_mtime < 300
+               for path in CLOUDRECORDINGS_DB.parent.glob("*.m4a")):
+            return
+        # Recheck just before signalling, since the inventory can take time.
+        if (_cloud_recording_idle_seconds() or 0) < VOICE_MEMO_SYNC_IDLE_RECYCLE_SECONDS:
+            return
+        SYNC_STAMP.touch(mode=0o600)
+    except OSError:
+        log.warning("Sync recovery deferred: file activity unavailable")
         return
     _voicememod_last_recycle = now
     log.warning(
@@ -532,7 +551,22 @@ def set_last_seen_pk(pk: int) -> None:
 
 
 def get_new_recordings() -> List[Dict[str, Any]]:
-    return _query_recordings("WHERE Z_PK > ?", (get_last_seen_pk(),))
+    cursor = get_last_seen_pk()
+    new = _query_recordings("WHERE Z_PK > ?", (cursor,))
+    if new or not cursor:
+        return new
+    # A delayed CloudKit insert can land behind the high-water mark. Restrict
+    # unattended repair to the same live window as the disk scanner.
+    epoch = datetime(2001, 1, 1, tzinfo=timezone.utc).timestamp()
+    now = time.time() - epoch
+    recent = _query_recordings("WHERE Z_PK <= ? AND ZDATE BETWEEN ? AND ?",
+                               (cursor, now - MAX_FILE_AGE.total_seconds(), now))
+    if not recent:
+        return []
+    known = get_voice_memo_recording_pks()
+    if not known:  # also returned on a ledger read failure
+        return []
+    return [row for row in recent if row["Z_PK"] not in known]
 
 
 def get_all_recordings() -> List[Dict[str, Any]]:
