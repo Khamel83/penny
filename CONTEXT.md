@@ -1,3 +1,7 @@
+## Voice Memos recovery, December 20, 2026
+
+The app responded while the Mac source stayed behind. The one-time user-scoped daemon restart and kickstart restored import. Repeated app opens did not prevent the stall. Preserve the existing Watch workflow. Leave running windows alone, launch hidden when needed and retry late live files independently of transcription. Idle age is a heuristic. A quiet Mac cannot prove phone completeness.
+
 ## Issue #169 — backup retention, source only, November 10
 
 Owner decision: keep the newest two verified backup sets, not 90 days. The

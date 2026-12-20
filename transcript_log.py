@@ -6392,7 +6392,7 @@ def mark_voice_memo_waiting_for_file(
                    error_message = 'file_not_downloaded',
                    file_missing_count = file_missing_count + 1,
                    updated_at = datetime('now')
-               WHERE recording_pk = ?""",
+               WHERE recording_pk = ? AND terminal_at IS NULL""",
             (recording_pk,),
         )
         conn.commit()
@@ -6663,7 +6663,7 @@ def mark_voice_memo_retryable(
     try:
         conn = _get_conn()
         row = conn.execute(
-            """SELECT attempt_count, transcript_row_id,
+            """SELECT attempt_count, transcript_row_id, file_missing_count, routing_suppressed,
                       (SELECT transcript = '(migrated — original transcript not preserved)'
                        FROM transcripts WHERE id = transcript_row_id) AS placeholder
                FROM voice_memo_ingest
@@ -6672,8 +6672,25 @@ def mark_voice_memo_retryable(
         ).fetchone()
         if row is None or (row["transcript_row_id"] is not None and not row['placeholder']):
             return
-        attempt_count = int(row["attempt_count"] or 0) + 1
         attempted_at = _voice_memo_now(now)
+        # Live iCloud downloads have their own counter. Waiting for bytes must
+        # not consume the processing budget or reopen a terminal decision.
+        if (error_code == "file_not_downloaded" and not row["routing_suppressed"]
+                and row["transcript_row_id"] is None):
+            exponent = min(6, max(0, int(row["file_missing_count"] or 0) - 1))
+            delay = min(30 * 2 ** exponent, 1800)
+            conn.execute(
+                """UPDATE voice_memo_ingest
+                   SET retryable = 1, last_attempt_at = ?, next_attempt_at = ?
+                   WHERE recording_pk = ? AND status = 'awaiting_file'
+                     AND terminal_at IS NULL AND transcript_row_id IS NULL
+                     AND routing_suppressed = 0""",
+                (_voice_memo_iso(attempted_at),
+                 _voice_memo_iso(attempted_at + timedelta(seconds=delay)), recording_pk),
+            )
+            conn.commit()
+            return
+        attempt_count = int(row["attempt_count"] or 0) + 1
         terminal = attempt_count >= VOICE_MEMO_MAX_ATTEMPTS
         next_attempt_at = None
         if not terminal:
