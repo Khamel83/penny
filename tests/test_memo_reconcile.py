@@ -102,6 +102,7 @@ def test_excluded_delivery_does_not_hide_current_delivery(db, excluded):
     columns = [key for key in row.keys() if key != "id"]
     values = [row[key] for key in columns]
     values[columns.index("identity")] += ":other"
+    values[columns.index("payload_sha256")] = "a" * 64
     values[columns.index("historical")] = 0
     values[columns.index("status")] = "accepted"
     db.execute(
