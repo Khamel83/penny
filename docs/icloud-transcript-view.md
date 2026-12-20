@@ -40,3 +40,8 @@ entry privately. Never fabricate a recording or close #136 on source merge.
 Rollback source through the documented deployment procedure. Existing exported
 Markdown remains preserved. Local file readback proves this Mac's projection;
 it does not prove another device's synchronization or cloud quota changes.
+
+The original snapshot uses eight-digit, zero-padded positive IDs. The reader
+accepts that form and the current unpadded positive IDs. Both normalize to
+the same integer before duplicate and ledger checks. Existing names stay in
+place. An all-zero ID or other leading-zero width remains invalid.

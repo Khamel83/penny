@@ -91,3 +91,28 @@ def test_watcher_bounds_file_provider_and_keeps_output_private():
         watcher._process_transcript_view()
     assert run.call_args.kwargs['timeout'] == 30
     assert run.call_args.kwargs['capture_output'] is True
+
+
+def test_eight_digit_snapshot_ids_reuse_existing_paths(view):
+    root = view[1]
+    old = root / 'old__p00000001__name.md'
+    held = root / 'held__p00000002__name.md'
+    old.write_text('snapshot')
+    held.write_text('history')
+    assert maintain_view(*view)['changed'] == 1
+    assert 'accepted words' in old.read_text()
+    assert held.read_text() == 'history'
+    assert not (root / 'transcript__p1__.md').exists()
+    assert maintain_view(*view)['changed'] == 0
+    (root / 'alias__p1__.md').touch()
+    with pytest.raises(ValueError, match='duplicate'):
+        maintain_view(*view)
+
+
+@pytest.mark.parametrize('invalid', ['00000000', '01', '000000001'])
+def test_invalid_snapshot_ids_still_fail_closed(view, invalid):
+    root = view[1]
+    (root / f'bad__p{invalid}__.md').touch()
+    with pytest.raises(ValueError, match='unknown_file'):
+        maintain_view(*view)
+    assert not (root / 'INDEX.md').exists()

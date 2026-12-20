@@ -1,7 +1,10 @@
 ## Voice Memos recovery, December 20, 2026
 
 - [x] VM-228 Recover the stalled import. Three new rows routed, archives published, Drop accepted each once and Slack showed three posts.
-- [ ] VM-228 Deploy reviewed main, verify loaded revisions and observe the next ordinary memo. Keep the older processing failure separate under https://github.com/Khamel83/penny/issues/211 and https://github.com/Khamel83/infra/issues/3303.
+- [x] VM-228 https://github.com/Khamel83/penny/pull/228 merged as 39aea11. All five agents loaded it. Doctor returned ready after matching an older unlinked source to its verified archive without replay.
+- [ ] VM-228 Observe the next natural capture through Slack and the next remote Doctor sample. Related checks are https://github.com/Khamel83/penny/issues/211 and https://github.com/Khamel83/infra/issues/3303.
+
+- [ ] VM-VIEW Deploy the padded ID reader, verify the iCloud index twice and confirm no duplicate IDs. All 345 snapshot IDs matched the ledger. Nine focused tests passed.
 
 ## Issue #182 — automatic release on merge, November 25
 
