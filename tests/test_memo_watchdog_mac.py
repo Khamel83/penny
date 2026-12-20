@@ -36,6 +36,7 @@ def test_repair_checks_same_boot_pid_and_cooldown(monkeypatch, tmp_path, pid, ac
         checked=5000,
     )
     prev = dict(state, checked=4700)
+    monkeypatch.setattr(mac.time, "time", lambda: 5000)
     path = tmp_path / "report"
     monkeypatch.setattr(mac, "REPORT", path)
     monkeypatch.setattr(mac, "busy", lambda db: bool(db))
@@ -166,3 +167,9 @@ def test_reboot_requires_current_heartbeat_and_loaded_agents(tmp_path, monkeypat
     monkeypatch.setattr(mac, "storage", lambda: False)
     with pytest.raises(ValueError, match="storage"):
         mac.check({"sample":"sent"}, apply=True)
+
+
+def test_recent_heartbeat_must_follow_restart():
+    assert mac.heartbeat_stale(5300, 301, 5000)
+    assert mac.heartbeat_stale(5300, 300, 5000)
+    assert not mac.heartbeat_stale(5300, 299, 5000)

@@ -117,7 +117,7 @@ def restart(db, state, previous, now):
     if watcher() != pid or (pid.isdigit() and health_age(time.time()) < 900):
         return
     # Reserve the cooldown before any launchctl operation, even if SSH disconnects.
-    state["last_restart"] = now
+    state["last_restart"] = time.time()
     save(REPORT, state)
     if pid == "missing":
         result = command("launchctl", "bootstrap", DOMAIN, str(PLIST))
@@ -126,6 +126,11 @@ def restart(db, state, previous, now):
     state["restart_requested"] = result.returncode == 0
     if result.returncode:
         state["issues"]["restart_failed"] = 1
+
+
+def heartbeat_stale(now, age, last_restart):
+    # A PID with an old process's heartbeat cannot prove recovery.
+    return age >= 900 or now - age <= last_restart or age < -60
 
 
 def assess(state, previous):
@@ -160,7 +165,7 @@ def check(receipts, apply=False):
     age = health_age(now)
     if state["watcher"] == "unknown":
         issues["launchd_unknown"] = 1
-    elif not state["watcher"].isdigit() or age >= 900:
+    elif not state["watcher"].isdigit() or heartbeat_stale(now, age, state["last_restart"]):
         issues["watcher_stuck"] = 1
     if age < -60 or age > now - boot:
         issues["no_current_boot_heartbeat"] = 1
