@@ -1,7 +1,8 @@
 ## VM-GUARD, December 20, 2026
 
-- [x] VM-GUARD Implement exact source coverage, receipt checks, bounded recovery and exception monitoring. Four changed test files passed 167 tests and ten subtests.
-- [ ] VM-GUARD Verify reviewed Mac and Forge deployment, Kuma binding, next scheduled check, next natural memo and next ordinary reboot separately.
+- [x] VM-GUARD Implement exact source coverage, receipt checks, bounded recovery and exception monitoring. Four changed test files passed 171 tests and ten subtests.
+- [x] VM-GUARD https://github.com/Khamel83/penny/pull/231 deployed on Mac and Forge. The 1:40 PM PT timer check confirmed 100 of 100 eligible receipts and a successful Kuma push. Owner binding verified.
+- [ ] VM-GUARD Observe the next natural memo, ordinary reboot and real pager transition separately through the active five-minute checks.
 
 ## Voice Memos recovery, December 20, 2026
 

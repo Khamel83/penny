@@ -1,6 +1,6 @@
 ## VM-GUARD, December 20, 2026
 
-Source and simulations are ready for review. [Installation and rollback](docs/memo-watchdog.md) cover Mac deployment, the Forge user timer and the dedicated Kuma push check. Baseline 97c3963 had all 422 Apple source IDs in a 424-row ledger. The internal Kuma hint binding alone does not page the owner. Preserve all sessions, references and the existing worktree. Keep Bears paused.
+https://github.com/Khamel83/penny/pull/231 merged as 788ff00 after trusted PASS on 1c6aa5f and three green checks. At 1:38 PM PT all five Mac labels loaded it. Local and OCI Doctor returned ready. Forge matched 422 Apple IDs and 100 of 100 eligible Slack receipts. The 1:40 PM PT scheduled check passed. Kuma 316 received UP with owner binding 2 and repeats off. [Installation and rollback](docs/memo-watchdog.md) cover Mac deployment, the Forge user timer and the dedicated Kuma push check. Check the next ordinary recording, reboot and real pager transition separately. Read `systemctl --user list-timers penny-watchdog.timer`, `cat ~/.local/state/penny-watchdog/status.json` and Mac `curl -s localhost:5678/ready`. Do not simulate a live incident. Preserve all sessions, references and the existing worktree. Keep Bears paused.
 
 ## Voice Memos recovery, December 20, 2026
 
