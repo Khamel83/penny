@@ -967,6 +967,24 @@ def _launchd_environment_value(
     return "configured"
 
 
+def _watchdog_reason(path: Path, now: datetime) -> str:
+    """Optional until Forge enrollment. A missed watchdog must itself be visible."""
+    try:
+        if path.is_symlink():
+            return "probe_error"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        age = now.timestamp() - data["checked"]
+        if not -60 <= age <= 15 * 60:
+            return "health_stale"
+        if data["alert"] is False:
+            return "ok"
+        return "backlog" if data["alert"] is True else "probe_error"
+    except FileNotFoundError:
+        return "disabled"
+    except (ValueError, KeyError, TypeError, OSError):
+        return "probe_error"
+
+
 def _default_probe_services(_config: Any = None, *, now: datetime | None = None, **_kwargs: Any) -> dict[str, Any]:
     current = _now(now)
     watcher_path = Path(os.environ.get("PENNY_HEALTH_FILE", "~/.penny/health.txt")).expanduser()
@@ -983,6 +1001,7 @@ def _default_probe_services(_config: Any = None, *, now: datetime | None = None,
     age = max(watcher_age or 0, tasks_age or 0)
     return {
         "watcher_ok": watcher_ok,
+        "watchdog_reason": _watchdog_reason(watcher_path.with_name("memo-watchdog.json"), current),
         "tasks_ok": tasks_ok,
         "launchd_ok": _launchd_status(),
         "age_seconds": age,
@@ -1355,6 +1374,9 @@ def _infer_status(name: str, data: Mapping[str, Any] | None) -> tuple[str, str]:
             return "unready", "backup_stale"
         return "ready", "ok"
     if name == "services":
+        watchdog = values.get("watchdog_reason", "disabled")
+        if watchdog not in ("ok", "disabled"):
+            return "unready", _safe_reason(watchdog, "probe_error")
         if values.get("timestamp_valid") is False:
             return "unready", "timestamp_invalid"
         if (

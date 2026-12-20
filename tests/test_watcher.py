@@ -69,6 +69,7 @@ class WatcherTests(unittest.TestCase):
         self.db_dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.db_dir, ignore_errors=True)
         self.db_path = Path(self.db_dir) / "test_transcripts.db"
+        patch.object(watcher, "SYNC_STAMP", Path(self.db_dir) / "cooldown").start()
         patch.object(transcript_log, "TRANSCRIPT_DB_PATH", self.db_path).start()
         patch.object(transcript_log, "_MIGRATION_SOURCES", []).start()
         transcript_log.init_db()
@@ -2596,7 +2597,7 @@ class WatcherTests(unittest.TestCase):
         calls: list[list[str]] = []
         db_path = Path(self.db_dir) / "CloudRecordings.db"
         db_path.write_bytes(b"")
-        stale = time.time() - 31 * 60
+        stale = time.time() - 16 * 60
         os.utime(db_path, (stale, stale))
         recycle = ["pkill", "-TERM", "-u", str(os.getuid()), "-x", "voicememod"]
 
@@ -2621,6 +2622,38 @@ class WatcherTests(unittest.TestCase):
         self.assertEqual(calls.count(kick), 1)
         self.assertEqual(calls[calls.index(recycle) + 1], kick)
         self.assertFalse(any(args[0] == "open" for args in calls))
+
+    def test_quiet_sync_cooldown_survives_restart_and_active_audio_defers(self):
+        db = Path(self.db_dir) / "CloudRecordings.db"
+        db.touch()
+        os.utime(db, (1, 1))
+        audio = db.with_name("active.m4a")
+        audio.touch()
+        with (
+            patch.object(watcher, "CLOUDRECORDINGS_DB", db),
+            patch.object(watcher, "_voicememod_last_recycle", 0.0),
+            patch.object(watcher.subprocess, "run") as run,
+        ):
+            watcher._recycle_idle_voicememod()
+            run.assert_not_called()
+            os.utime(audio, (1, 1))
+            watcher.SYNC_STAMP.touch()
+            watcher._recycle_idle_voicememod()
+            run.assert_not_called()
+
+    def test_late_cloud_insert_behind_cursor_only_recovers_fresh_missing_id(self):
+        db = Path(self.db_dir) / "CloudRecordings.db"
+        now = time.time() - 978307200
+        with sqlite3.connect(db) as source:
+            source.execute("CREATE TABLE ZCLOUDRECORDING (Z_PK, ZDATE, ZPATH, ZCUSTOMLABEL, ZDURATION)")
+            source.executemany("INSERT INTO ZCLOUDRECORDING(Z_PK,ZDATE) VALUES (?,?)",
+                               [(1,now-90000),(2,now-90),(3,now-60)])
+        with (
+            patch.object(watcher, "CLOUDRECORDINGS_DB", db),
+            patch.object(watcher, "get_last_seen_pk", return_value=3),
+            patch.object(watcher, "get_voice_memo_recording_pks", return_value={3}),
+        ):
+            self.assertEqual([r["Z_PK"] for r in watcher.get_new_recordings()], [2])
 
     def test_active_wal_protects_idle_database_from_recycle(self) -> None:
         db = Path(self.db_dir) / "CloudRecordings.db"

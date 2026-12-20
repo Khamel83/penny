@@ -1010,3 +1010,20 @@ def test_release_component_rejects_unreadable_or_invalid_status(tmp_path, monkey
     assert doctor._infer_status("release", doctor._default_probe_release(now=now)) == ("degraded", "probe_error")
     path.write_text(json.dumps({"state": "current", "updated_at": "2026-11-25T13:00:00Z"}))
     assert doctor._infer_status("release", doctor._default_probe_release(now=now)) == ("degraded", "timestamp_invalid")
+
+
+def test_watchdog_reports_only_persistent_or_stale_faults(tmp_path):
+    import doctor
+    now = datetime.now(timezone.utc)
+    status = tmp_path / 'memo-watchdog.json'
+    assert doctor._watchdog_reason(status, now) == 'disabled'
+    for age, alert, expected in [(0, False, 'ok'), (1, True, 'backlog'),
+                                 (901, False, 'health_stale'), (-120, False, 'health_stale')]:
+        status.write_text(json.dumps(dict(checked=now.timestamp()-age, alert=alert)))
+        reason = doctor._watchdog_reason(status, now)
+        assert reason == expected
+        services = dict(_ready_probes(tmp_path)['services'], watchdog_reason=reason)
+        state = doctor._infer_status('services', services)
+        assert state == ('ready' if expected == 'ok' else 'unready', expected)
+    status.write_text('broken')
+    assert doctor._watchdog_reason(status, now) == 'probe_error'

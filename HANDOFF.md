@@ -1,3 +1,7 @@
+## VM-GUARD, December 20, 2026
+
+Source and simulations are ready for review. [Installation and rollback](docs/memo-watchdog.md) cover Mac deployment, the Forge user timer and the dedicated Kuma push check. Baseline 97c3963 had all 422 Apple source IDs in a 424-row ledger. The internal Kuma hint binding alone does not page the owner. Preserve all sessions, references and the existing worktree. Keep Bears paused.
+
 ## Voice Memos recovery, December 20, 2026
 
 Three stalled imports reached archive, Drop and Slack once each. https://github.com/Khamel83/penny/pull/228 merged as 39aea11 after review and CI. Mac deploy read back current for all five labels and ready at 1:01 PM PT. The older processing error matched an existing routed transcript by content identity, archive SHA-256 and size. The one-time link preserved eight attempts. Private before-images include that row and 346 verified Markdown files under ~/.penny/recovery/vm228-20261220. No resend.
