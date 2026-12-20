@@ -14,10 +14,9 @@ investigation. Never repost it on the strength of an absent receipt.
 
 The watcher already retries due audio, repairs missing archive trios and retries
 its outboxes. It now checks for missing source IDs behind its cursor in the last
-24 hours. Older gaps stay visible. For missing live Drop entries the Mac
-can queue up to five per check with matching stored text digest, routed link
-and archive, no other delivery evidence and a responsive reader. Suppressed,
-historical, held, owner-skipped or uncertain deliveries are never blindly retried.
+24 hours. Older gaps stay visible. Missing live Drop entries remain visible for
+investigation; absence from the Slack reader cannot prove Drop did not accept
+them. Suppressed, historical, held, owner-skipped or uncertain deliveries are never blindly retried.
 The Apple database, WAL and recent audio activity protect active imports. The
 first idle fallback is 15 minutes. A durable stamp limits attempts to one per
 30 minutes. Neither file age nor a running process proves remote iCloud freshness.

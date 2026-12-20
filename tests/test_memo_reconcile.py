@@ -30,10 +30,12 @@ def db(tmp_path, monkeypatch):
         yield conn
 
 
-def test_repair_only_once_and_verify_distinct_slack_receipt(db):
+def test_missing_outbox_is_not_recreated_and_verify_distinct_slack_receipt(db):
     prior = {"unrelated": "sent"}
     assert audit(db, {2}, prior)[0] == {"outbox_missing": 1}
-    assert audit(db, {2}, prior, apply=True)[1]["queued"] == 1
+    assert audit(db, {2}, prior, apply=True)[0] == {"outbox_missing": 1}
+    assert not db.execute("select 1 from drop_deliveries").fetchone()
+    ledger._queue_live_drop(db, 1)  # Simulate an existing ordinary delivery.
     assert audit(db, {2}, prior, apply=True)[0] == {"drop_unconfirmed": 1}
     row = db.execute("select identity from drop_deliveries").fetchone()
     assert row[0] == "penny:unit:1:" + digest("test")

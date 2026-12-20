@@ -6,15 +6,13 @@ from collections import Counter
 import hashlib
 import time
 
-import transcript_log as ledger
-
 
 def digest(identity):
     return hashlib.sha256(identity.encode()).hexdigest()
 
 
 def audit(db, source_ids, sent, *, apply=False, now=None):
-    """Rebuild only absent live outbox entries. Existing receipts always win."""
+    """Audit live captures without recreating missing delivery entries."""
     now = time.time() if now is None else now
     issues = Counter()
     counts = Counter()
@@ -75,37 +73,8 @@ def audit(db, source_ids, sent, *, apply=False, now=None):
             continue
         if not deliveries:
             issues["outbox_missing"] += 1
-            # Avoid recreating a missing outbox if either delivery system
-            # already knows this note, or the source is still in progress.
-            if (
-                apply
-                and sent is not None
-                and row["linked"]
-                and row["archived"]
-                and row["status"] == "routed"
-                and counts["queued"] < 5
-                and group not in sent
-                and sent
-            ):
-                if db.execute(
-                    "SELECT 1 FROM slack_deliveries WHERE transcript_row_id=?", (tid,)
-                ).fetchone():
-                    continue
-                item = db.execute(
-                    "SELECT * FROM transcripts WHERE id=?", (tid,)
-                ).fetchone()
-                try:
-                    ledger.build_drop_payload(item, policy["producer_id"], False, True)
-                except ValueError:
-                    continue
-                text_hash = digest(item["transcript"])
-                identity = f"{prefix}:{text_hash}"
-                if (
-                    item["transcript_sha256"] == text_hash
-                    and digest(identity) not in sent
-                ):
-                    ledger._queue_live_drop(db, tid)
-                    counts["queued"] += 1
+            # Reader absence does not rule out an item already accepted by Drop.
+            # Preserve the gap for investigation rather than risking a replay.
             continue
         if len(deliveries) != 1:
             issues["conflicting_delivery"] += 1
