@@ -77,8 +77,35 @@ def test_no_reader_or_prior_identity_never_requeues(db):
 
 
 def test_exact_coverage_even_when_totals_match(db):
-    assert audit(db, {3}, None)[0]["missing_source"] == 1
+    first_seen = {}
+    assert "missing_source" not in audit(db, {3}, None, now=1000, source_first_seen=first_seen)[0]
+    assert audit(db, {3}, None, now=1900, source_first_seen=first_seen)[0]["missing_source"] == 1
+    audit(db, {2}, None, now=2000, source_first_seen=first_seen)
+    assert first_seen == {}
+    assert "missing_source" not in audit(db, {3}, None, now=2100, source_first_seen=first_seen)[0]
     db.execute(
         "UPDATE voice_memo_ingest SET transcript_row_id=NULL,discovered_at='2020-01-01'"
     )
     assert audit(db, {2}, None, now=time.time())[0]["missing_transcript"] == 1
+
+
+@pytest.mark.parametrize("excluded", ["historical", "skipped"])
+def test_excluded_delivery_does_not_hide_current_delivery(db, excluded):
+    ledger._queue_live_drop(db, 1)
+    if excluded == "historical":
+        db.execute("UPDATE drop_deliveries SET historical=1")
+    else:
+        db.execute("UPDATE drop_deliveries SET status='skipped'")
+    assert audit(db, {2}, None)[0] == {}
+    # A second row for the same transcript must not be hidden by the first.
+    row = db.execute("SELECT * FROM drop_deliveries").fetchone()
+    columns = [key for key in row.keys() if key != "id"]
+    values = [row[key] for key in columns]
+    values[columns.index("identity")] += ":other"
+    values[columns.index("historical")] = 0
+    values[columns.index("status")] = "accepted"
+    db.execute(
+        "INSERT INTO drop_deliveries (" + ",".join(columns) + ") VALUES ("
+        + ",".join("?" for _ in columns) + ")", values,
+    )
+    assert audit(db, {2}, None)[0]["conflicting_delivery"] == 1

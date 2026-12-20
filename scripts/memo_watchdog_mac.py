@@ -152,6 +152,7 @@ def check(receipts, apply=False):
         watcher=watcher(),
         issues={},
         last_restart=previous.get("last_restart", 0),
+        source_first_seen=previous.get("source_first_seen", {}),
     )
     issues = state["issues"]
     if not receipts:
@@ -181,7 +182,10 @@ def check(receipts, apply=False):
     with closing(sqlite3.connect(uri + "?mode=ro", uri=True, timeout=5)) as db:
         db.row_factory = sqlite3.Row
         db.execute("BEGIN")
-        gaps, state["counts"] = audit(db, ids, receipts, now=now)
+        gaps, state["counts"] = audit(
+            db, ids, receipts, now=now,
+            source_first_seen=state["source_first_seen"],
+        )
         db.rollback()  # release the read snapshot before checking live leases
         issues.update(gaps)
         assess(state, previous)

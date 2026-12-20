@@ -70,6 +70,23 @@ def test_hour_outage_only_refreshes_on_transitions(monkeypatch):
     assert refresh.call_count == 2
 
 
+def test_failed_probe_cannot_clear_active_incident(monkeypatch):
+    remote = Mock(side_effect=subprocess.TimeoutExpired("ssh", 10))
+    monkeypatch.setattr(forge, "remote", remote)
+    refresh = Mock(return_value=0)
+    monkeypatch.setattr(forge, "refresh", refresh)
+    state = forge.cycle({"alert": True}, 1000, apply=True)
+    assert state["alert"] and state["unreachable_since"] == 1000
+    assert forge.cycle(state, 1300, apply=True)["alert"]
+    refresh.assert_not_called()
+    remote.side_effect = [{}, {"alert": False, "checked": 1600, "issues": {"other": 1}}]
+    state = forge.cycle(state, 1600, apply=True)
+    assert state["alert"]
+    remote.side_effect = [{}, {"alert": False, "checked": 1900, "issues": {}}]
+    assert not forge.cycle(state, 1900, apply=True)["alert"]
+    refresh.assert_called_once()
+
+
 def test_slack_query_has_no_credentials_or_message_bodies(tmp_path, capsys):
     import sqlite3
     import hashlib

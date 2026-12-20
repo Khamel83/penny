@@ -11,8 +11,12 @@ def digest(identity):
     return hashlib.sha256(identity.encode()).hexdigest()
 
 
-def audit(db, source_ids, sent, *, now=None):
-    """Compare receipts without touching either ledger. Only the watcher owns delivery."""
+def audit(db, source_ids, sent, *, now=None, source_first_seen=None):
+    """Compare receipts without touching either ledger. Only the watcher owns delivery.
+
+    source_first_seen is a mutable map of hashed missing IDs to observation times.
+    The caller persists it between checks to provide the source processing grace.
+    """
     now = time.time() if now is None else now
     issues = Counter()
     counts = Counter()
@@ -31,7 +35,18 @@ def audit(db, source_ids, sent, *, now=None):
             and int(row["first_seen"] or 0) < now - 900
         ):
             issues["missing_transcript"] += 1
-    issues["missing_source"] = len(source_ids - known)
+    if source_first_seen is None:
+        source_first_seen = {}
+    missing = {digest(str(pk)) for pk in source_ids - known}
+    for key in list(source_first_seen):
+        if key not in missing:
+            del source_first_seen[key]
+    for key in missing:
+        first = source_first_seen.setdefault(key, now)
+        if now - first >= 900:
+            issues["missing_source"] += 1
+        else:
+            counts["recent_source"] += 1
     policy = db.execute("SELECT * FROM drop_policy WHERE singleton=1").fetchone()
     if not policy or not policy["enabled"] or policy["cutoff_id"] is None:
         return {"drop_policy_missing": 1}, dict(counts)
@@ -56,7 +71,10 @@ def audit(db, source_ids, sent, *, now=None):
             FROM drop_deliveries WHERE transcript_id=?""",
             (tid,),
         ).fetchall()
-        if any(d["historical"] or d["status"] == "skipped" for d in deliveries):
+        # Excluded rows do not make a transcript eligible by themselves, but
+        # must not hide a current row or a conflict with that row.
+        if deliveries and all(d["historical"] or d["status"] == "skipped"
+                              for d in deliveries):
             continue
         counts["eligible"] += 1
         if int(row["created"] or 0) > now - 900:

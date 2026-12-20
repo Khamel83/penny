@@ -84,13 +84,17 @@ def cycle(previous, now, *, apply=False):
             or abs(sample["checked"] - now) > 180
         ):
             raise ValueError("invalid probe")
+        # An immature or different fault is not evidence of recovery from an
+        # already active incident. Only a healthy observation may clear it.
+        if previous.get("alert") and sample["issues"]:
+            sample["alert"] = True
     except (OSError, ValueError, subprocess.SubprocessError, KeyError, TypeError):
         first = previous.get("unreachable_since", now)
         sample = dict(
             checked=now,
             unreachable_since=first,
             issues={"mac_probe_failed": 1},
-            alert=now - first >= 600,
+            alert=bool(previous.get("alert")) or now - first >= 600,
         )
     if apply and sample["alert"] != previous.get("alert", False):
         try:
