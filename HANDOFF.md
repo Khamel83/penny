@@ -2,7 +2,7 @@
 
 Three stalled imports reached archive, Drop and Slack once each. https://github.com/Khamel83/penny/pull/228 merged as 39aea11 after review and CI. Mac deploy read back current for all five labels and ready at 1:01 PM PT. The older processing error matched an existing routed transcript by content identity, archive SHA-256 and size. The one-time link preserved eight attempts. Private before-images include that row and 346 verified Markdown files under ~/.penny/recovery/vm228-20261220. No resend.
 
-VM-VIEW remains separate. After review and merge, fast-forward clean Mac main, run `venv/bin/python scripts/deploy_penny.py --apply`, repeat without the flag and check `curl -s localhost:5678/ready`. Check two `venv/bin/python transcript_view.py` passes, stable index, held history and the next natural memo. Keep Bears paused and preserve worktrees and other sessions.
+VM-VIEW deployed after https://github.com/Khamel83/penny/pull/229 merged. At 1:08 PM PT all five agents ran 97c3963. Local and OCI Doctor reported ready. Two transcript view passes changed zero files or index entries. All 143 held files matched before-images. Check the next ordinary import, archive, Drop and single Slack receipt. Recheck with `venv/bin/python scripts/deploy_penny.py` and `curl -s localhost:5678/ready`. Preserve the Ultra button and owner-managed destination. No hosted recorder pilot. Keep Bears paused and preserve worktrees and other sessions.
 
 ## Issue #182 — automatic release on merge, source only, November 25
 

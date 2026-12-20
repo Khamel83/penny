@@ -2,9 +2,10 @@
 
 - [x] VM-228 Recover the stalled import. Three new rows routed, archives published, Drop accepted each once and Slack showed three posts.
 - [x] VM-228 https://github.com/Khamel83/penny/pull/228 merged as 39aea11. All five agents loaded it. Doctor returned ready after matching an older unlinked source to its verified archive without replay.
-- [ ] VM-228 Observe the next natural capture through Slack and the next remote Doctor sample. Related checks are https://github.com/Khamel83/penny/issues/211 and https://github.com/Khamel83/infra/issues/3303.
+- [ ] VM-228 Observe the next natural capture through Slack. Related checks are https://github.com/Khamel83/penny/issues/211 and https://github.com/Khamel83/infra/issues/3303.
 
-- [ ] VM-VIEW Deploy the padded ID reader, verify the iCloud index twice and confirm no duplicate IDs. All 345 snapshot IDs matched the ledger. Nine focused tests passed.
+- [x] VM-VIEW https://github.com/Khamel83/penny/pull/229 merged as 97c3963. Five agents current, two stable mirror passes, 431 distinct IDs and 143 retained files unchanged. OCI Doctor ready at 1:08 PM PT.
+- [x] VM-ULTRA Review owner-managed one-press capture. Apple supports the native Ultra action. Just Press Record requires Shortcuts for that button and transfers through the phone. No switch or external transfer.
 
 ## Issue #182 — automatic release on merge, November 25
 
