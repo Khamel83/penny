@@ -1,3 +1,8 @@
+## Voice Memos recovery, December 20, 2026
+
+- [x] VM-228 Recover the stalled import. Three new rows routed, archives published, Drop accepted each once and Slack showed three posts.
+- [ ] VM-228 Deploy reviewed main, verify loaded revisions and observe the next ordinary memo. Keep the older processing failure separate under https://github.com/Khamel83/penny/issues/211 and https://github.com/Khamel83/infra/issues/3303.
+
 ## Issue #182 — automatic release on merge, November 25
 
 - [x] Source: `scripts/auto_release.py` (launch agent every five minutes runs `deploy_penny.py --apply` unchanged when a release path merged), Doctor `release` component, release paths in INFRA.md checked by `tests/test_auto_release.py`. Review fixes on PR #195: `diverged` state when agents leave a released revision, terminal status kept while held or fetch fails, partial stays partial and `--retry` converges a mixed state; an agent unloaded after a clean release is `diverged`, not current; `--uninstall` checks the agent is really unloaded and waits for a running release; a busy shared ASR keeps a terminal status (also on `--retry`); `--install` takes the release lock and waits for the old agent to unload; `--install` and `--uninstall` mark the status blocked before the unload so a failed or interrupted reinstall is never reported ready, a refused `--install` prints a failed line; a `--retry` the deploy refuses (busy ASR, moved main) keeps a failed or diverged record so scheduled runs do not redeploy it. 69 release tests pass (56 auto_release, 13 Doctor release); the full suite shows only the failures it had before (missing packages in the cloud sandbox).

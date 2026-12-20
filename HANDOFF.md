@@ -1,3 +1,7 @@
+## Voice Memos recovery, December 20, 2026
+
+On 6a255c8 the Mac had no new source rows until the daemon restart. Three then arrived. All passed transcription, archive, Drop and Slack readback. Guarded backup verification passed at 12:55 PM PT. Watcher tests passed (94 plus 10 subtests). Review and deployment remain open. From clean pushed Mac main run `venv/bin/python scripts/deploy_penny.py --apply`, repeat without the flag and check `curl -s localhost:5678/ready`. Verify the next natural import and one Slack receipt per identity. Retain prior failures, worktrees and unpublished refs. Bears stays paused.
+
 ## Issue #182 — automatic release on merge, source only, November 25
 
 Why Penny stopped deploying after November 10: releases were only ever run by

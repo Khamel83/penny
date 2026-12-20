@@ -1767,6 +1767,32 @@ class WatcherTests(unittest.TestCase):
         self.assertIsNotNone(source["transcript_row_id"])
         self.assertEqual(slack_count, 0)
 
+    def test_late_live_audio_survives_retry_budget_and_restart(self) -> None:
+        memo = dict(Z_PK=821, ZDATE=10.0, ZDURATION=1.0, ZPATH="late.m4a")
+        with patch.object(watcher, "VOICE_MEMOS_DIR", Path(self.db_dir)):
+            for _ in range(10):
+                self.assertFalse(watcher.process_recording(memo))
+            transcript_log.init_db()
+            self.assertFalse(transcript_log.get_voice_memo_recordings_for_retry())
+            rows = transcript_log.get_voice_memo_recordings_for_retry(
+                now="2099-01-01T00:00:00Z"
+            )
+            self.assertEqual([row["recording_pk"] for row in rows], [821])
+            self.assertEqual(rows[0]["attempt_count"], 0)
+            self.assertEqual(rows[0]["file_missing_count"], 10)
+            audio = Path(self.db_dir) / "late.m4a"
+            audio.write_bytes(b"audio")
+            with (
+                patch.object(watcher, "get_voice_memo_recordings_for_retry", return_value=rows),
+                patch.object(watcher, "get_recordings_by_pk", return_value={821: memo}),
+                patch.object(watcher, "_process_audio_file", return_value=False) as process,
+            ):
+                watcher._retry_voice_memo_recordings(1)
+            process.assert_called_once()
+            self.assertEqual(process.call_args.args[0], audio)
+            rows = transcript_log.get_voice_memo_recordings_for_retry(now="2099-01-01T00:00:00Z")
+            self.assertEqual(rows[0]["attempt_count"], 1)
+
     def test_local_only_missing_source_remains_visible_for_retry(self) -> None:
         recording = {
             "Z_PK": 820,
@@ -2512,7 +2538,7 @@ class WatcherTests(unittest.TestCase):
             ["slack", "maya-timeout", "slack", "maya-timeout"],
         )
 
-    def test_voicememos_sync_is_refreshed_even_when_process_is_running(self) -> None:
+    def test_running_voicememos_is_probed_without_reopening_window(self) -> None:
         calls: list[list[str]] = []
         daemon_probe = ["pgrep", "-u", str(os.getuid()), "-x", "voicememod"]
 
@@ -2532,12 +2558,11 @@ class WatcherTests(unittest.TestCase):
                 ["pgrep", "-x", "VoiceMemos"],
                 ["osascript", "-e", watcher.VOICE_MEMOS_RESPONSIVENESS_SCRIPT],
                 daemon_probe,
-                ["open", "-g", "-a", "VoiceMemos"],
             ],
         )
         self.assertIn(daemon_probe, calls)
 
-    def test_voicememod_sync_kickstarts_missing_daemon_before_refresh(self) -> None:
+    def test_missing_daemon_kickstarts_without_reopening_window(self) -> None:
         calls: list[list[str]] = []
         daemon_probe = ["pgrep", "-u", str(os.getuid()), "-x", "voicememod"]
 
@@ -2564,7 +2589,6 @@ class WatcherTests(unittest.TestCase):
                     "kickstart",
                     f"gui/{os.getuid()}/com.apple.voicememod",
                 ],
-                ["open", "-g", "-a", "VoiceMemos"],
             ],
         )
 
@@ -2572,7 +2596,7 @@ class WatcherTests(unittest.TestCase):
         calls: list[list[str]] = []
         db_path = Path(self.db_dir) / "CloudRecordings.db"
         db_path.write_bytes(b"")
-        stale = time.time() - watcher.VOICE_MEMO_SYNC_IDLE_RECYCLE_SECONDS - 60
+        stale = time.time() - 31 * 60
         os.utime(db_path, (stale, stale))
         recycle = ["pkill", "-TERM", "-u", str(os.getuid()), "-x", "voicememod"]
 
@@ -2585,14 +2609,31 @@ class WatcherTests(unittest.TestCase):
         with (
             patch.object(watcher, "CLOUDRECORDINGS_DB", db_path),
             patch.object(watcher, "_voicememod_last_recycle", 0.0),
+            patch.object(watcher.time, "sleep"),
             patch.object(watcher.subprocess, "run", side_effect=fake_run),
         ):
             watcher._voicememos_unresponsive_streak = 0
             watcher._ensure_voicememos_running()
             watcher._ensure_voicememos_running()
 
+        kick = ["launchctl", "kickstart", f"gui/{os.getuid()}/com.apple.voicememod"]
         self.assertEqual(calls.count(recycle), 1)
-        self.assertEqual(calls[-1], ["open", "-g", "-a", "VoiceMemos"])
+        self.assertEqual(calls.count(kick), 1)
+        self.assertEqual(calls[calls.index(recycle) + 1], kick)
+        self.assertFalse(any(args[0] == "open" for args in calls))
+
+    def test_active_wal_protects_idle_database_from_recycle(self) -> None:
+        db = Path(self.db_dir) / "CloudRecordings.db"
+        db.touch()
+        os.utime(db, (1, 1))
+        Path(f"{db}-wal").touch()
+        with (
+            patch.object(watcher, "CLOUDRECORDINGS_DB", db),
+            patch.object(watcher, "_voicememod_last_recycle", 0.0),
+            patch.object(watcher.subprocess, "run") as run,
+        ):
+            watcher._recycle_idle_voicememod()
+        run.assert_not_called()
 
     def test_fresh_sync_database_does_not_recycle_voicememod(self) -> None:
         calls: list[list[str]] = []
@@ -2612,6 +2653,16 @@ class WatcherTests(unittest.TestCase):
 
         self.assertFalse(any(args[0] == "pkill" for args in calls))
 
+    def test_missing_app_launches_hidden(self) -> None:
+        with (
+            patch.object(watcher, "_voicememos_running", return_value=False),
+            patch.object(watcher, "_voicememos_sync_daemon_running", return_value=True),
+            patch.object(watcher, "_recycle_idle_voicememod"),
+            patch.object(watcher.subprocess, "run", return_value=Mock(returncode=0)) as run,
+        ):
+            watcher._ensure_voicememos_running()
+        self.assertEqual(run.call_args.args[0], ["open", "-g", "-j", "-a", "VoiceMemos"])
+
     def test_voicememos_unresponsive_is_relaunched_after_three_probes(self) -> None:
         calls: list[list[str]] = []
 
@@ -2628,7 +2679,7 @@ class WatcherTests(unittest.TestCase):
             watcher._ensure_voicememos_running()
 
         self.assertIn(["pkill", "-TERM", "-x", "VoiceMemos"], calls)
-        self.assertEqual(calls[-1], ["open", "-g", "-a", "VoiceMemos"])
+        self.assertEqual(calls[-1], ["open", "-g", "-j", "-a", "VoiceMemos"])
 
     def test_cloud_recording_snapshot_reports_database_and_wal(self) -> None:
         db_path = Path(self.db_dir) / "CloudRecordings.db"

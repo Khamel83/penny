@@ -39,3 +39,19 @@ Source verification: 678 tests and 53 subtests passed, two skipped. Independent
 review identified SQLite's permissive timestamp parsing; the corrected regression
 keeps numeric, time-only, invalid-calendar, NULL and equal-cutoff values current.
 Strict parsing preserves complete legacy UTC timestamps. Review cleared the fix.
+
+## December 20 recovery
+
+A responsive app and a running daemon can both coexist with stalled imports.
+The watcher no longer sends an open request on each healthy poll. It launches
+a missing app hidden in the background. After 30 minutes without a database
+or WAL write it requests a graceful stop of the user's sync daemon, waits two
+seconds and asks launchd to start it. A cooldown limits repeat attempts in
+the same process. This can also run during genuine quiet periods. Check the
+source and ledger after recovery. Process presence alone proves no import.
+
+For new live rows waiting on iCloud audio, the file count drives local retry
+delays from 30 seconds up to 30 minutes. The processing budget starts with
+actual processing failures. Historical recovery and terminal rows stay separate.
+To restore the previous behavior, revert this release through reviewed main
+and redeploy. Do not reset the ledger or replay delivery receipts.

@@ -115,7 +115,7 @@ _voicememos_unresponsive_streak = 0
 # voicememod can stay alive with CloudKit import stalled (October 22, 2026:
 # two days of phone/watch memos stayed off the Mac after a reboot). Recycle it
 # when the sync database has been idle this long; launchd relaunches it.
-VOICE_MEMO_SYNC_IDLE_RECYCLE_SECONDS = 3 * 3600
+VOICE_MEMO_SYNC_IDLE_RECYCLE_SECONDS = 30 * 60
 _voicememod_last_recycle = 0.0
 
 _DEPENDENCY_ISSUE_CODES = frozenset(
@@ -271,6 +271,30 @@ def _cloud_recording_idle_seconds() -> float | None:
     return max(0.0, time.time() - max(mtimes))
 
 
+def _kickstart_voicememod() -> None:
+    try:
+        kickstart = subprocess.run(
+            [
+                "launchctl",
+                "kickstart",
+                f"gui/{os.getuid()}/com.apple.voicememod",
+            ],
+            check=False,
+            capture_output=True,
+            timeout=10,
+        )
+        if kickstart.returncode != 0:
+            log.warning(
+                "VoiceMemos sync daemon kickstart failed (exit=%s)",
+                kickstart.returncode,
+            )
+    except Exception as e:
+        log.warning(
+            "VoiceMemos sync daemon kickstart errored (class=%s)",
+            type(e).__name__,
+        )
+
+
 def _recycle_idle_voicememod() -> None:
     """Restart a running voicememod whose CloudKit import looks stalled."""
     global _voicememod_last_recycle
@@ -288,12 +312,18 @@ def _recycle_idle_voicememod() -> None:
         "VoiceMemos sync database idle for %ss; recycling voicememod",
         int(idle),
     )
-    subprocess.run(
+    result = subprocess.run(
         ["pkill", "-TERM", "-u", str(os.getuid()), "-x", "voicememod"],
         check=False,
         capture_output=True,
         timeout=10,
     )
+    if result.returncode != 0:
+        log.warning("VoiceMemos daemon termination failed (exit=%s)", result.returncode)
+        return
+    # Give the old daemon time to release its store before launchd starts it.
+    time.sleep(2)
+    _kickstart_voicememod()
 
 
 def _voicememos_responsive() -> bool:
@@ -1295,37 +1325,21 @@ def _ensure_voicememos_running() -> None:
                     capture_output=True,
                     timeout=10,
                 )
+                running = False
                 _voicememos_unresponsive_streak = 0
         else:
             _voicememos_unresponsive_streak = 0
 
         if not _voicememos_sync_daemon_running():
-            try:
-                kickstart = subprocess.run(
-                    [
-                        "launchctl",
-                        "kickstart",
-                        f"gui/{os.getuid()}/com.apple.voicememod",
-                    ],
-                    check=False,
-                    capture_output=True,
-                    timeout=10,
-                )
-                if kickstart.returncode != 0:
-                    log.warning(
-                        "VoiceMemos sync daemon kickstart failed (exit=%s)",
-                        kickstart.returncode,
-                    )
-            except Exception as e:
-                log.warning(
-                    "VoiceMemos sync daemon kickstart errored (class=%s)",
-                    type(e).__name__,
-                )
+            _kickstart_voicememod()
         else:
             _recycle_idle_voicememod()
 
+        # Reopening an already running app can restore its window over the desktop.
+        if running:
+            return
         refresh = subprocess.run(
-            ["open", "-g", "-a", "VoiceMemos"],
+            ["open", "-g", "-j", "-a", "VoiceMemos"],
             check=False,
             capture_output=True,
             timeout=10,
