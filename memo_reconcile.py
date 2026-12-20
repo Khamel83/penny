@@ -6,15 +6,13 @@ from collections import Counter
 import hashlib
 import time
 
-import transcript_log as ledger
-
 
 def digest(identity):
     return hashlib.sha256(identity.encode()).hexdigest()
 
 
-def audit(db, source_ids, sent, *, apply=False, now=None):
-    """Rebuild only absent live outbox entries. Existing receipts always win."""
+def audit(db, source_ids, sent, *, now=None):
+    """Compare receipts without touching either ledger. Only the watcher owns delivery."""
     now = time.time() if now is None else now
     issues = Counter()
     counts = Counter()
@@ -38,7 +36,7 @@ def audit(db, source_ids, sent, *, apply=False, now=None):
     if not policy or not policy["enabled"] or policy["cutoff_id"] is None:
         return {"drop_policy_missing": 1}, dict(counts)
     rows = db.execute(
-        """SELECT t.id, t.status, strftime('%s', t.created_at) AS created,
+        """SELECT t.id, t.status, t.transcript_sha256, strftime('%s', t.created_at) AS created,
         EXISTS(SELECT 1 FROM voice_memo_ingest v WHERE v.transcript_row_id=t.id
                AND v.routing_suppressed=0) AS linked,
         EXISTS(SELECT 1 FROM archive_deliveries a WHERE a.transcript_row_id=t.id
@@ -75,37 +73,8 @@ def audit(db, source_ids, sent, *, apply=False, now=None):
             continue
         if not deliveries:
             issues["outbox_missing"] += 1
-            # Avoid recreating a missing outbox if either delivery system
-            # already knows this note, or the source is still in progress.
-            if (
-                apply
-                and sent is not None
-                and row["linked"]
-                and row["archived"]
-                and row["status"] == "routed"
-                and counts["queued"] < 5
-                and group not in sent
-                and sent
-            ):
-                if db.execute(
-                    "SELECT 1 FROM slack_deliveries WHERE transcript_row_id=?", (tid,)
-                ).fetchone():
-                    continue
-                item = db.execute(
-                    "SELECT * FROM transcripts WHERE id=?", (tid,)
-                ).fetchone()
-                try:
-                    ledger.build_drop_payload(item, policy["producer_id"], False, True)
-                except ValueError:
-                    continue
-                text_hash = digest(item["transcript"])
-                identity = f"{prefix}:{text_hash}"
-                if (
-                    item["transcript_sha256"] == text_hash
-                    and digest(identity) not in sent
-                ):
-                    ledger._queue_live_drop(db, tid)
-                    counts["queued"] += 1
+            # Drop may already have accepted this note ahead of its reader.
+            # Missing local evidence cannot authorize another send.
             continue
         if len(deliveries) != 1:
             issues["conflicting_delivery"] += 1
@@ -120,7 +89,7 @@ def audit(db, source_ids, sent, *, apply=False, now=None):
         if sent is not None:
             if (
                 sent.get(group) == 1
-                and delivery["identity"].startswith(prefix + ":")
+                and delivery["identity"] == prefix + ":" + str(row["transcript_sha256"])
                 and sent.get(digest(delivery["identity"])) == "sent"
             ):
                 counts["confirmed"] += 1

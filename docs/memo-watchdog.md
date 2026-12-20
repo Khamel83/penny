@@ -14,10 +14,10 @@ investigation. Never repost it on the strength of an absent receipt.
 
 The watcher already retries due audio, repairs missing archive trios and retries
 its outboxes. It now checks for missing source IDs behind its cursor in the last
-24 hours. Older gaps stay visible. For missing live Drop entries the Mac
-can queue up to five per check with matching stored text digest, routed link
-and archive, no other delivery evidence and a responsive reader. Suppressed,
-historical, held, owner-skipped or uncertain deliveries are never blindly retried.
+24 hours. Older gaps stay visible. The watchdog opens both ledgers
+read-only. Only the established watcher processes outbox entries. Missing
+local rows, missing receipts and conflicting identities raise an exception
+after the grace period. None of those observations authorizes a new send.
 The Apple database, WAL and recent audio activity protect active imports. The
 first idle fallback is 15 minutes. A durable stamp limits attempts to one per
 30 minutes. Neither file age nor a running process proves remote iCloud freshness.

@@ -30,20 +30,21 @@ def db(tmp_path, monkeypatch):
         yield conn
 
 
-def test_repair_only_once_and_verify_distinct_slack_receipt(db):
+def test_missing_row_cannot_authorize_a_send_and_verify_distinct_slack_receipt(db):
     prior = {"unrelated": "sent"}
     assert audit(db, {2}, prior)[0] == {"outbox_missing": 1}
-    assert audit(db, {2}, prior, apply=True)[1]["queued"] == 1
-    assert audit(db, {2}, prior, apply=True)[0] == {"drop_unconfirmed": 1}
+    assert not db.execute("select 1 from drop_deliveries").fetchone()
+    ledger._queue_live_drop(db, 1)  # simulate normal capture by the existing producer
+    assert audit(db, {2}, prior)[0] == {"drop_unconfirmed": 1}
     row = db.execute("select identity from drop_deliveries").fetchone()
     assert row[0] == "penny:unit:1:" + digest("test")
     db.execute("UPDATE drop_deliveries SET status='accepted',accepted_at=1")
-    assert audit(db, {2}, prior, apply=True)[0] == {"slack_unconfirmed": 1}
+    assert audit(db, {2}, prior)[0] == {"slack_unconfirmed": 1}
     group = "group:" + digest("penny:unit:1")
     sent = {digest(row[0]): "sent", group: 1}
-    assert audit(db, {2}, sent, apply=True) == ({}, dict(eligible=1, confirmed=1))
+    assert audit(db, {2}, sent) == ({}, dict(eligible=1, confirmed=1))
     sent[group] = 2
-    assert audit(db, {2}, sent, apply=True)[0] == {"conflicting_receipt": 1}
+    assert audit(db, {2}, sent)[0] == {"conflicting_receipt": 1}
     assert db.execute("select count(*) from drop_deliveries").fetchone()[0] == 1
 
 
@@ -62,13 +63,14 @@ def test_repair_only_once_and_verify_distinct_slack_receipt(db):
 )
 def test_never_enqueue_unproven_rows(db, query):
     db.execute(query)
-    audit(db, {2}, {"prior": "sent"}, apply=True)
+    db.execute("PRAGMA query_only=ON")
+    audit(db, {2}, {"prior": "sent"})
     assert not db.execute("select 1 from drop_deliveries").fetchone()
 
 
 def test_no_reader_or_prior_identity_never_requeues(db):
     for sent in (None, {}, {"group:" + digest("penny:unit:1"): 1}):
-        audit(db, {2}, sent, apply=True)
+        audit(db, {2}, sent)
     assert not db.execute("select 1 from drop_deliveries").fetchone()
 
 

@@ -178,18 +178,12 @@ def check(receipts, apply=False):
         ids = {r[0] for r in source.execute("SELECT Z_PK FROM ZCLOUDRECORDING")}
     state["source_count"] = len(ids)
     uri = (STATE / "transcripts.db").resolve(strict=True).as_uri()
-    with closing(
-        sqlite3.connect(
-            uri + ("?mode=rw" if apply else "?mode=ro"), uri=True, timeout=5
-        )
-    ) as db:
+    with closing(sqlite3.connect(uri + "?mode=ro", uri=True, timeout=5)) as db:
         db.row_factory = sqlite3.Row
-        with db:
-            if apply:
-                db.execute("PRAGMA foreign_keys=ON")
-                db.execute("BEGIN IMMEDIATE")
-            gaps, state["counts"] = audit(db, ids, receipts, apply=apply, now=now)
-            issues.update(gaps)
+        db.execute("BEGIN")
+        gaps, state["counts"] = audit(db, ids, receipts, now=now)
+        db.rollback()  # release the read snapshot before checking live leases
+        issues.update(gaps)
         assess(state, previous)
         if apply and "watcher_stuck" in issues and "asr_unavailable" not in issues:
             restart(db, state, previous, now)
