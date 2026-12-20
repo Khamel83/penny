@@ -43,6 +43,8 @@ def test_missing_row_cannot_authorize_a_send_and_verify_distinct_slack_receipt(d
     group = "group:" + digest("penny:unit:1")
     sent = {digest(row[0]): "sent", group: 1}
     assert audit(db, {2}, sent) == ({}, dict(eligible=1, confirmed=1))
+    db.execute("UPDATE transcripts SET transcript_sha256=NULL")
+    assert audit(db, {2}, sent)[0] == {"slack_unconfirmed": 1}
     sent[group] = 2
     assert audit(db, {2}, sent)[0] == {"conflicting_receipt": 1}
     assert db.execute("select count(*) from drop_deliveries").fetchone()[0] == 1
