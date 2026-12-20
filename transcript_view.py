@@ -20,7 +20,9 @@ from archive import _markdown_bytes, fsync_directory
 
 DEFAULT_ROOT = (Path.home() / 'Library/Mobile Documents/com~apple~CloudDocs'
                 / 'Sync/Penny Transcripts')
-IDENTITY = re.compile(r'__p([1-9][0-9]*)__')
+# The original snapshot used exactly eight decimal places. Convert both
+# formats to the same integer before checking for duplicate ledger IDs.
+IDENTITY = re.compile(r'__p([1-9][0-9]*|0[0-9]{7})__')
 
 
 def _write(path: Path, payload: bytes, scratch: Path) -> bool:
@@ -75,7 +77,7 @@ def _reconcile(db: Path, root: Path, scratch: Path) -> dict[str, int]:
         if path == root / 'INDEX.md':
             continue
         match = IDENTITY.search(path.name)
-        if path.suffix != '.md' or match is None:
+        if path.suffix != '.md' or match is None or match[1] == '00000000':
             raise ValueError('view_unknown_file')
         identity = int(match[1])
         if identity in names:
